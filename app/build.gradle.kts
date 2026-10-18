@@ -19,8 +19,8 @@ android {
         applicationId = "com.nathan.workspace"
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
-        versionName = "2.7"
+        versionCode = 12
+        versionName = "3.0"
     }
 
     signingConfigs {
@@ -70,9 +70,11 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)
     implementation(libs.compose.animation)
+    implementation(libs.androidx.graphics.shapes)
 
     debugImplementation(libs.compose.ui.tooling)
 }

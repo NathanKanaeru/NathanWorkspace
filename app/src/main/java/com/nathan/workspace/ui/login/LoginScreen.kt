@@ -1,34 +1,35 @@
 package com.nathan.workspace.ui.login
 
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,26 +40,42 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.nathan.workspace.R
 import com.nathan.workspace.api.GitHubApi
-import com.nathan.workspace.ui.theme.FullPillShape
-import kotlinx.coroutines.Dispatchers
+import com.nathan.workspace.core.Feedback
+import com.nathan.workspace.ui.components.AppButton
+import com.nathan.workspace.ui.components.AppCard
+import com.nathan.workspace.ui.components.AppSecureField
+import com.nathan.workspace.ui.components.ChipRow
+import com.nathan.workspace.ui.components.AppOutlinedChip
+import com.nathan.workspace.ui.components.MorphShape
+import com.nathan.workspace.ui.components.VGap
+import com.nathan.workspace.ui.theme.AppPolygons
+import com.nathan.workspace.ui.theme.AppSpacing
+import com.nathan.workspace.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
+/**
+ * Layar masuk: token GitHub disimpan di `SharedPreferences("app")` setelah divalidasi ke
+ * `/user`. Kalau token sudah ada, layar ini langsung meneruskan ke [com.nathan.workspace.MainActivity].
+ */
 @Composable
 fun LoginScreen(onAuthenticated: () -> Unit) {
     val context = LocalContext.current
-    val appPrefs = remember {
-        context.getSharedPreferences("app", Context.MODE_PRIVATE)
-    }
+    val appPrefs = remember { context.getSharedPreferences("app", Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val reducedMotion = LocalReducedMotion.current
 
     LaunchedEffect(Unit) {
         val savedToken = appPrefs.getString("github_token", null)
@@ -66,176 +83,208 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
     }
 
     var token by rememberSaveable { mutableStateOf("") }
-    var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
 
-    Column(
+    val submit: () -> Unit = {
+        val value = token.trim()
+        if (value.isBlank()) {
+            error = "Token tidak boleh kosong"
+            Feedback.error()
+        } else {
+            focusManager.clearFocus()
+            isLoading = true
+            error = null
+            scope.launch {
+                val result = GitHubApi.validateToken(value)
+                isLoading = false
+                result.fold(
+                    onSuccess = { info ->
+                        appPrefs.edit()
+                            .putString("github_token", value)
+                            .putString("github_login", info.login)
+                            .putString("github_name", info.name)
+                            .putString("github_avatar", info.avatarUrl)
+                            .putString("github_bio", info.bio)
+                            .putString("github_repos", info.publicRepos.toString())
+                            .putString("github_followers", info.followers.toString())
+                            .putString("github_joined", info.createdAt)
+                            .apply()
+                        Feedback.confirm()
+                        onAuthenticated()
+                    },
+                    onFailure = { e ->
+                        error = e.message ?: "Gagal memvalidasi token"
+                        Feedback.error()
+                    }
+                )
+            }
+        }
+    }
+
+    // Animasi masuk: kartu naik sedikit saat layar pertama kali tampil.
+    val entrance = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reducedMotion) {
+            entrance.animateTo(1f, animationSpec = spring(dampingRatio = 0.8f, stiffness = 260f))
+        }
+    }
+    val cardModifier = Modifier
+        .fillMaxWidth()
+        .alpha(entrance.value)
+        .scale(0.96f + 0.04f * entrance.value)
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
     ) {
-        Spacer(modifier = Modifier.height(64.dp))
-
-        Image(
-            painter = painterResource(R.drawable.ic_github_mark),
-            contentDescription = "Logo",
+        Column(
             modifier = Modifier
-                .size(80.dp)
-                .padding(0.dp),
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(AppSpacing.lg))
+
+            MorphShape(
+                polygon = AppPolygons.idle,
+                modifier = Modifier.size(112.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_github_mark),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(48.dp)
+                )
+            }
+
+            VGap(AppSpacing.md)
+
+            Text(
+                text = "Nathan Workspace",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            VGap(AppSpacing.xs)
+            Text(
+                text = "Kendalikan workflow, rilis, dan remote desktop GitHub dari satu tempat.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(AppSpacing.lg))
+
+            Box(modifier = cardModifier) {
+                AppCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentPadding = PaddingValues(AppSpacing.md)
+                ) {
+                    Text(
+                        text = "Masuk dengan token",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    VGap(AppSpacing.sm)
+                    AppSecureField(
+                        value = token,
+                        onValueChange = {
+                            token = it
+                            if (error != null) error = null
+                        },
+                        label = "Personal Access Token",
+                        placeholder = "ghp_…",
+                        supportingText = error,
+                        isError = error != null,
+                        enabled = !isLoading,
+                        imeAction = ImeAction.Done,
+                        onImeAction = { submit() }
+                    )
+                    VGap(AppSpacing.md)
+                    AppButton(
+                        text = "Masuk",
+                        onClick = { submit() },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = Icons.AutoMirrored.Rounded.Login,
+                        loading = isLoading
+                    )
+                    VGap(AppSpacing.sm)
+                    Text(
+                        text = "Izin yang dibutuhkan:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    VGap(AppSpacing.xs)
+                    ChipRow {
+                        AppOutlinedChip(label = "repo", leadingIcon = Icons.Rounded.Download)
+                        AppOutlinedChip(label = "workflow", leadingIcon = Icons.Rounded.PlayCircle)
+                        AppOutlinedChip(label = "read:user", leadingIcon = Icons.Rounded.Key)
+                    }
+                    VGap(AppSpacing.xs)
+                    TextButton(
+                        onClick = {
+                            context.openUrl("https://github.com/settings/tokens/new?scopes=repo,workflow&description=Nathan%20Workspace")
+                        }
+                    ) {
+                        Text(
+                            text = "Buat token baru di GitHub",
+                            style = MaterialTheme.typography.labelLarge,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(AppSpacing.lg))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            ) {
+                FeatureRow(Icons.Rounded.PlayCircle, "Jalankan workflow dan baca lognya langsung dari HP")
+                FeatureRow(Icons.Rounded.Download, "Pantau rilis repo dan pasang APK terbaru")
+                FeatureRow(Icons.Rounded.Language, "Remote desktop Chrome di dalam aplikasi")
+            }
+
+            Spacer(Modifier.height(AppSpacing.md))
+
+            Text(
+                text = "Token disimpan hanya di perangkat ini.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeatureRow(icon: ImageVector, text: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
         )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
         Text(
-            text = "Nathan Workspace",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "Masukkan GitHub Token untuk memulai",
-            style = MaterialTheme.typography.bodyMedium,
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
 
-        Spacer(modifier = Modifier.height(40.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                TextField(
-                    value = token,
-                    onValueChange = {
-                        token = it
-                        error = null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("GitHub Personal Access Token") },
-                    singleLine = true,
-                    enabled = !isLoading,
-                    leadingIcon = {
-                        Icon(
-                            Icons.Filled.Key,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = if (passwordVisible) "Sembunyikan" else "Tampilkan"
-                            )
-                        }
-                    },
-                    visualTransformation = if (passwordVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    shape = MaterialTheme.shapes.extraSmall,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                        unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Token memerlukan scope: workflow, repo",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(
-            onClick = {
-                val value = token.trim()
-                if (value.isBlank()) {
-                    error = "Token tidak boleh kosong"
-                    return@Button
-                }
-                isLoading = true
-                error = null
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        GitHubApi.validateToken(value)
-                    }
-                    isLoading = false
-                    result.fold(
-                        onSuccess = { user ->
-                            appPrefs.edit()
-                                .putString("github_token", value)
-                                .putString("github_login", user.login)
-                                .putString("github_name", user.name)
-                                .apply()
-                            onAuthenticated()
-                        },
-                        onFailure = { e ->
-                            error = "Gagal: ${e.message}"
-                        }
-                    )
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            shape = FullPillShape,
-            enabled = !isLoading
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(
-                    text = "Sign In",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (isLoading) {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        error?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-        }
+private fun Context.openUrl(url: String) {
+    runCatching {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.nathan.workspace.core.Feedback
+import com.nathan.workspace.data.AppSettings
+import com.nathan.workspace.data.RepoPreferences
 import com.nathan.workspace.ui.login.LoginScreen
 import com.nathan.workspace.ui.theme.NathanWorkspaceTheme
 
@@ -15,6 +18,9 @@ class LoginActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppSettings.init(this)
+        RepoPreferences.init(this)
+        Feedback.init(this)
         setContent {
             NathanWorkspaceTheme {
                 LoginScreen(

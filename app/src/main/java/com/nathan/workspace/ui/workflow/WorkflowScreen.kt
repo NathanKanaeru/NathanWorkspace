@@ -1,327 +1,528 @@
 package com.nathan.workspace.ui.workflow
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import com.nathan.workspace.R
+import androidx.graphics.shapes.RoundedPolygon
 import com.nathan.workspace.api.WorkflowRunInfo
-import com.nathan.workspace.ui.theme.ChipCancelled
-import com.nathan.workspace.ui.theme.ChipFailure
-import com.nathan.workspace.ui.theme.ChipRunning
-import com.nathan.workspace.ui.theme.ChipSuccess
-import com.nathan.workspace.ui.theme.FullPillShape
+import com.nathan.workspace.core.AppIntents
+import com.nathan.workspace.core.Feedback
+import com.nathan.workspace.core.Format
+import com.nathan.workspace.ui.components.AppBottomSheet
+import com.nathan.workspace.ui.components.AppButton
+import com.nathan.workspace.ui.components.AppButtonStyle
+import com.nathan.workspace.ui.components.AppCard
+import com.nathan.workspace.ui.components.AppConfirmSheet
+import com.nathan.workspace.ui.components.AppHeroCard
+import com.nathan.workspace.ui.components.AppIconButton
+import com.nathan.workspace.ui.components.AppIconButtonStyle
+import com.nathan.workspace.ui.components.AppIndeterminateWavyProgress
+import com.nathan.workspace.ui.components.AppListRow
+import com.nathan.workspace.ui.components.AppScreenScaffold
+import com.nathan.workspace.ui.components.AppSectionHeader
+import com.nathan.workspace.ui.components.AppSnackbarTone
+import com.nathan.workspace.ui.components.AppTextField
+import com.nathan.workspace.ui.components.ExpressiveEmptyState
+import com.nathan.workspace.ui.components.FeedbackKind
+import com.nathan.workspace.ui.components.InlineLoading
+import com.nathan.workspace.ui.components.LivePill
+import com.nathan.workspace.ui.components.MorphIcon
+import com.nathan.workspace.ui.components.StatusChip
+import com.nathan.workspace.ui.components.VGap
+import com.nathan.workspace.ui.components.showAppSnackbar
+import com.nathan.workspace.ui.theme.AppPolygons
+import com.nathan.workspace.ui.theme.AppShapeTokens
+import com.nathan.workspace.ui.theme.AppSpacing
+import com.nathan.workspace.ui.theme.AppStatus
+import com.nathan.workspace.ui.theme.AppMotion
+import com.nathan.workspace.viewmodel.TriggerEvent
 import com.nathan.workspace.viewmodel.WorkflowViewModel
-import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
+import kotlinx.coroutines.delay
 
+/**
+ * Tab Workflow: satu kartu hero untuk run yang sedang berjalan, satu sheet untuk menempa
+ * kode CRD, lalu riwayat run dengan aksi (log, batalkan, hapus) di bottom sheet.
+ */
 @Composable
-fun WorkflowScreen(viewModel: WorkflowViewModel, token: String) {
+fun WorkflowScreen(
+    viewModel: WorkflowViewModel,
+    token: String,
+    snackbarHostState: SnackbarHostState
+) {
     val context = LocalContext.current
-    val prefs = remember {
-        context.getSharedPreferences("app", Context.MODE_PRIVATE)
-    }
-    val login = remember { prefs.getString("github_login", "") ?: "" }
-    val name = remember { prefs.getString("github_name", "") ?: "" }
-
     val runs by viewModel.runs.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val isTriggering by viewModel.isTriggering.collectAsState()
+    val errorMessage by viewModel.error.collectAsState()
+    val triggerEvent by viewModel.triggerEvent.collectAsState()
 
+    var showCodeSheet by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
-    var manageRun by remember { mutableStateOf<WorkflowRunInfo?>(null) }
-    var logsRun by remember { mutableStateOf<WorkflowRunInfo?>(null) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    var logsRunId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var manageRunId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmDeleteRunId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmDeleteLogsRunId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmCancelRunId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    LaunchedEffect(Unit) {
-        viewModel.error.collect { error ->
-            if (error != null) {
-                snackbarHostState.showSnackbar(error)
-                viewModel.clearError()
+    val activeRun = runs.firstOrNull { it.isActive }
+    val latestRun = activeRun ?: runs.firstOrNull()
+    val logsRun = runs.firstOrNull { it.id == logsRunId }
+    val manageRun = runs.firstOrNull { it.id == manageRunId }
+    val deleteRun = runs.firstOrNull { it.id == confirmDeleteRunId }
+    val deleteLogsRun = runs.firstOrNull { it.id == confirmDeleteLogsRunId }
+
+    // Pesan error/sukses dari ViewModel.
+    LaunchedEffect(errorMessage) {
+        val message = errorMessage ?: return@LaunchedEffect
+        val isInfo = message.contains("dihapus")
+        snackbarHostState.showAppSnackbar(
+            message = message,
+            tone = if (isInfo) AppSnackbarTone.Success else AppSnackbarTone.Error
+        )
+        viewModel.clearError()
+    }
+
+    // Hasil dispatch workflow.
+    LaunchedEffect(triggerEvent) {
+        when (val event = triggerEvent) {
+            null -> Unit
+            TriggerEvent.Success -> {
+                Feedback.confirm()
+                showCodeSheet = false
+                code = ""
+                snackbarHostState.showAppSnackbar(
+                    message = "Workflow dijalankan. Menunggu run baru muncul…",
+                    tone = AppSnackbarTone.Success
+                )
+                viewModel.consumeTriggerEvent()
+            }
+
+            is TriggerEvent.Failure -> {
+                Feedback.error()
+                snackbarHostState.showAppSnackbar(
+                    message = event.message,
+                    tone = AppSnackbarTone.Error
+                )
+                viewModel.consumeTriggerEvent()
             }
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (isLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
+    AppScreenScaffold(
+        title = "Workflow",
+        subtitle = "BagasZkyn/studentcolab · student.yml",
+        snackbarHostState = snackbarHostState,
+        isRefreshing = isRefreshing,
+        onRefresh = { viewModel.pullRefresh(token) },
+        actions = {
+            AppIconButton(
+                icon = Icons.Rounded.Refresh,
+                contentDescription = "Muat ulang riwayat",
+                onClick = { viewModel.refreshRuns(token) }
+            )
+        }
+    ) { inner, scrollModifier ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(scrollModifier),
+            contentPadding = PaddingValues(
+                start = AppSpacing.lg,
+                end = AppSpacing.lg,
+                top = inner.calculateTopPadding() + AppSpacing.sm,
+                bottom = inner.calculateBottomPadding() + AppSpacing.xl
+            ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+        ) {
+            if (isLoading && runs.isEmpty()) {
                 item {
-                    UserHeader(name = name, login = login)
+                    InlineLoading(
+                        message = "Memuat riwayat workflow…",
+                        modifier = Modifier.padding(vertical = AppSpacing.md)
+                    )
                 }
+            }
 
+            item {
+                HeroRunCard(
+                    run = latestRun,
+                    isActive = activeRun != null,
+                    onLogs = { latestRun?.let { logsRunId = it.id } },
+                    onOpenInBrowser = { latestRun?.let { AppIntents.openUrl(context, it.htmlUrl) } },
+                    onCancel = { latestRun?.let { confirmCancelRunId = it.id } },
+                    onStart = { showCodeSheet = true }
+                )
+            }
+
+            item {
+                AppCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentPadding = PaddingValues(AppSpacing.md)
+                ) {
+                    AppButton(
+                        text = "Jalankan workflow",
+                        onClick = { showCodeSheet = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = Icons.Rounded.PlayArrow,
+                        loading = isTriggering
+                    )
+                    VGap(AppSpacing.sm)
+                    Text(
+                        text = "Tempel kode akses CRD satu baris, lalu jalankan. Kode dikirim sebagai input workflow `student_code`.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            item {
+                AppSectionHeader(
+                    title = "Riwayat",
+                    subtitle = "${runs.size} run terakhir",
+                    action = {
+                        AppIconButton(
+                            icon = Icons.Rounded.History,
+                            contentDescription = "Segarkan",
+                            style = AppIconButtonStyle.Tonal,
+                            onClick = { viewModel.refreshRuns(token) }
+                        )
+                    }
+                )
+            }
+
+            if (runs.isEmpty() && !isLoading) {
                 item {
-                    TriggerCard(
-                        code = code,
-                        onCodeChange = { code = it },
-                        isLoading = isLoading,
-                        onStart = {
-                            val value = code.trim()
-                            if (value.isBlank()) return@TriggerCard
-                            code = ""
-                            viewModel.startRun(value, token)
+                    ExpressiveEmptyState(
+                        title = "Belum ada run",
+                        message = "Jalankan workflow pertama untuk melihat riwayatnya di sini.",
+                        polygon = AppPolygons.idle,
+                        icon = Icons.Rounded.Bolt,
+                        action = {
+                            AppButton(
+                                text = "Jalankan sekarang",
+                                onClick = { showCodeSheet = true },
+                                icon = Icons.Rounded.PlayArrow
+                            )
                         }
                     )
                 }
-
-                item {
-                    HistoryHeader(
-                        count = runs.size,
-                        onRefresh = { viewModel.refreshRuns(token) }
+            } else {
+                items(runs, key = { it.id }) { run ->
+                    RunCard(
+                        run = run,
+                        modifier = Modifier.animateItem(),
+                        onOpen = { logsRunId = run.id },
+                        onManage = { manageRunId = run.id }
                     )
-                }
-
-                if (runs.isEmpty()) {
-                    item {
-                        Text(
-                            text = "No workflow runs found.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 24.dp)
-                        )
-                    }
-                } else {
-                    items(runs, key = { it.id }) { run ->
-                        RunCard(
-                            run = run,
-                            onCancel = { viewModel.cancelRun(token, run.id) },
-                            onDeleteLogs = { viewModel.deleteRunLogs(token, run.id) },
-                            onDeleteRun = { viewModel.deleteRun(token, run.id) },
-                            onView = { openInBrowser(context, run.htmlUrl) },
-                            onLogs = { logsRun = run },
-                            onManage = { manageRun = run }
-                        )
-                    }
                 }
             }
         }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 
-    manageRun?.let { run ->
-        ManageRunDialog(
-            run = run,
-            onDismiss = { manageRun = null },
-            onDeleteLogs = {
-                viewModel.deleteRunLogs(token, run.id)
-                scope.launch { snackbarHostState.showSnackbar("Deleting logs...") }
-                manageRun = null
-            },
-            onDeleteRun = {
-                viewModel.deleteRun(token, run.id)
-                scope.launch { snackbarHostState.showSnackbar("Deleting run...") }
-                manageRun = null
+    if (showCodeSheet) {
+        CodeSheet(
+            code = code,
+            onCodeChange = { code = it },
+            isTriggering = isTriggering,
+            onDismiss = { if (!isTriggering) showCodeSheet = false },
+            onRun = {
+                val value = code.trim()
+                if (value.isNotBlank()) viewModel.startRun(value, token)
             }
         )
     }
 
     logsRun?.let { run ->
-        LogsDialog(
+        LogsSheet(
             run = run,
-            onDismiss = { logsRun = null },
-            fetchLogs = { viewModel.fetchLogs(token, run.id) }
+            token = token,
+            viewModel = viewModel,
+            onDismiss = { logsRunId = null }
+        )
+    }
+
+    manageRun?.let { run ->
+        AppBottomSheet(
+            onDismissRequest = { manageRunId = null },
+            title = "Kelola run #${run.runNumber}",
+            subtitle = "Status: ${run.status}" + (run.conclusion?.let { " · $it" } ?: ""),
+            leadingIcon = Icons.Rounded.MoreVert
+        ) {
+            AppListRow(
+                title = "Lihat log",
+                subtitle = "Job dan langkah dari run ini",
+                leading = { RowIcon(AppPolygons.idle, Icons.Rounded.Terminal) },
+                onClick = {
+                    manageRunId = null
+                    logsRunId = run.id
+                }
+            )
+            AppListRow(
+                title = "Buka di GitHub",
+                subtitle = "Lihat detail run di browser",
+                leading = {
+                    RowIcon(AppPolygons.scan, Icons.AutoMirrored.Rounded.OpenInNew)
+                },
+                onClick = {
+                    AppIntents.openUrl(context, run.htmlUrl)
+                    manageRunId = null
+                }
+            )
+            AppListRow(
+                title = "Salin URL run",
+                leading = { RowIcon(AppPolygons.export, Icons.Rounded.ContentCopy) },
+                onClick = {
+                    AppIntents.copyText(context, "Run URL", run.htmlUrl)
+                    Feedback.tap()
+                    manageRunId = null
+                }
+            )
+            if (run.isActive) {
+                AppListRow(
+                    title = "Batalkan run",
+                    subtitle = "Hentikan run yang sedang berjalan",
+                    leading = { RowIcon(AppPolygons.failure, Icons.Rounded.Cancel) },
+                    onClick = {
+                        confirmCancelRunId = run.id
+                        manageRunId = null
+                    }
+                )
+            }
+            AppListRow(
+                title = "Hapus log",
+                subtitle = "Log run dihapus, riwayat tetap ada",
+                leading = { RowIcon(AppPolygons.idle, Icons.Rounded.Delete) },
+                onClick = {
+                    confirmDeleteLogsRunId = run.id
+                    manageRunId = null
+                }
+            )
+            AppListRow(
+                title = "Hapus run",
+                subtitle = "Tindakan ini tidak bisa dibatalkan",
+                leading = { RowIcon(AppPolygons.failure, Icons.Rounded.Delete) },
+                onClick = {
+                    confirmDeleteRunId = run.id
+                    manageRunId = null
+                }
+            )
+        }
+    }
+
+    val cancelRun = runs.firstOrNull { it.id == confirmCancelRunId }
+    if (cancelRun != null) {
+        AppConfirmSheet(
+            title = "Batalkan run #${cancelRun.runNumber}?",
+            message = "Run yang dibatalkan tidak bisa dilanjutkan lagi. Kamu bisa menjalankan ulang kapan saja.",
+            confirmLabel = "Batalkan",
+            dismissLabel = "Biarkan",
+            destructive = true,
+            leadingIcon = Icons.Rounded.Cancel,
+            onConfirm = {
+                viewModel.cancelRun(token, cancelRun.id)
+                confirmCancelRunId = null
+            },
+            onDismiss = { confirmCancelRunId = null }
+        )
+    }
+
+    if (deleteRun != null) {
+        AppConfirmSheet(
+            title = "Hapus run #${deleteRun.runNumber}?",
+            message = "Run beserta seluruh job dan lognya akan dihapus dari GitHub.",
+            confirmLabel = "Hapus run",
+            destructive = true,
+            leadingIcon = Icons.Rounded.Delete,
+            onConfirm = {
+                viewModel.deleteRun(token, deleteRun.id)
+                confirmDeleteRunId = null
+            },
+            onDismiss = { confirmDeleteRunId = null }
+        )
+    }
+
+    if (deleteLogsRun != null) {
+        AppConfirmSheet(
+            title = "Hapus log run #${deleteLogsRun.runNumber}?",
+            message = "Log akan dihapus dari GitHub. Riwayat run tetap tersimpan.",
+            confirmLabel = "Hapus log",
+            destructive = true,
+            leadingIcon = Icons.Rounded.Delete,
+            onConfirm = {
+                viewModel.deleteRunLogs(token, deleteLogsRun.id)
+                confirmDeleteLogsRunId = null
+            },
+            onDismiss = { confirmDeleteLogsRunId = null }
         )
     }
 }
 
 @Composable
-private fun UserHeader(name: String, login: String) {
-    val displayName = name.ifBlank { login }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
+private fun RowIcon(polygon: RoundedPolygon, icon: ImageVector) {
+    MorphIcon(
+        polygon = polygon,
+        icon = {
             Icon(
-                painter = painterResource(R.drawable.ic_github_mark),
+                imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(20.dp)
             )
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Column {
-            Text(
-                text = displayName,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "@$login",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
+        },
+        modifier = Modifier.size(40.dp)
+    )
 }
 
 @Composable
-private fun TriggerCard(
-    code: String,
-    onCodeChange: (String) -> Unit,
-    isLoading: Boolean,
+private fun HeroRunCard(
+    run: WorkflowRunInfo?,
+    isActive: Boolean,
+    onLogs: () -> Unit,
+    onOpenInBrowser: () -> Unit,
+    onCancel: () -> Unit,
     onStart: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+    val tone = AppStatus.tone(run?.status, run?.conclusion)
+    AppHeroCard(
+        accent = tone.accent,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Mulai Workflow",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+        ) {
+            MorphIcon(
+                polygon = when {
+                    isActive -> AppPolygons.running
+                    run?.conclusion == "success" -> AppPolygons.success
+                    run?.conclusion == null -> AppPolygons.idle
+                    else -> AppPolygons.failure
+                },
+                icon = {
+                    Icon(
+                        imageVector = if (isActive) Icons.Rounded.Schedule else Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        tint = tone.accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                modifier = Modifier.size(44.dp)
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            TextField(
-                value = code,
-                onValueChange = onCodeChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 120.dp),
-                label = { Text("CRD Code") },
-                placeholder = { Text("Tempel kode akses komputer...") },
-                enabled = !isLoading,
-                shape = MaterialTheme.shapes.extraSmall,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = when {
+                        run == null -> "Belum ada run"
+                        isActive -> "Run #${run.runNumber} berjalan"
+                        else -> "Run #${run.runNumber}"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = onStart,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = FullPillShape,
-                enabled = !isLoading
-            ) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+                Text(
+                    text = when {
+                        run == null -> "Jalankan workflow untuk memulai"
+                        isActive -> "Dimulai ${Format.relative(run.createdAt)}"
+                        else -> "${Format.relative(run.createdAt)} · ${Format.duration(run.createdAt, run.updatedAt) ?: "-"}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Mulai", style = MaterialTheme.typography.labelLarge)
+            }
+            if (run != null) {
+                StatusChip(tone = tone)
             }
         }
-    }
-}
 
-@Composable
-private fun HistoryHeader(count: Int, onRefresh: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Riwayat",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = "($count)",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp)
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        IconButton(onClick = onRefresh) {
-            Icon(
-                Icons.Filled.Refresh,
-                contentDescription = "Refresh",
-                tint = MaterialTheme.colorScheme.primary
+        if (isActive) {
+            VGap(AppSpacing.md)
+            AppIndeterminateWavyProgress()
+            VGap(AppSpacing.sm)
+            LivePill(label = "Berjalan sekarang", accent = AppStatus.running)
+        }
+
+        VGap(AppSpacing.md)
+
+        if (run == null) {
+            AppButton(
+                text = "Jalankan workflow",
+                onClick = onStart,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.PlayArrow
             )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            ) {
+                AppButton(
+                    text = "Lihat log",
+                    onClick = onLogs,
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Terminal,
+                    feedback = FeedbackKind.Tap
+                )
+                AppIconButton(
+                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = "Buka di GitHub",
+                    style = AppIconButtonStyle.Tonal,
+                    onClick = onOpenInBrowser
+                )
+                if (isActive) {
+                    AppIconButton(
+                        icon = Icons.Rounded.Cancel,
+                        contentDescription = "Batalkan run",
+                        style = AppIconButtonStyle.Tonal,
+                        feedback = FeedbackKind.Error,
+                        onClick = onCancel
+                    )
+                }
+            }
         }
     }
 }
@@ -329,264 +530,197 @@ private fun HistoryHeader(count: Int, onRefresh: () -> Unit) {
 @Composable
 private fun RunCard(
     run: WorkflowRunInfo,
-    onCancel: () -> Unit,
-    onDeleteLogs: () -> Unit,
-    onDeleteRun: () -> Unit,
-    onView: () -> Unit,
-    onLogs: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit,
     onManage: () -> Unit
 ) {
-    val isRunning = run.status == "in_progress" || run.status == "queued"
-    val isSuccess = run.conclusion == "success"
-    val isCancelled = run.conclusion == "cancelled" || run.conclusion == "canceled"
-
-    val (icon, iconColor) = when {
-        isRunning -> Icons.Filled.PlayCircle to ChipRunning
-        isSuccess -> Icons.Filled.Check to ChipSuccess
-        isCancelled -> Icons.Filled.Close to ChipCancelled
-        else -> Icons.Filled.Close to ChipFailure
-    }
-    val statusText = when {
-        isRunning -> run.status.uppercase()
-        isSuccess -> "SUCCESS"
-        isCancelled -> "CANCELLED"
-        else -> run.conclusion?.uppercase() ?: "UNKNOWN"
-    }
-    val chipColor = when {
-        isRunning -> ChipRunning
-        isSuccess -> ChipSuccess
-        isCancelled -> ChipCancelled
-        else -> ChipFailure
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+    val tone = AppStatus.tone(run.status, run.conclusion)
+    AppCard(
+        modifier = modifier,
+        onClick = onOpen,
+        contentPadding = PaddingValues(AppSpacing.md)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(iconColor.copy(alpha = 0.13f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Run #${run.id}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Triggered: ${formatTime(run.createdAt)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                StatusChip(text = statusText, color = chipColor)
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isRunning) {
-                    OutlinedButton(
-                        onClick = onCancel,
-                        modifier = Modifier.weight(1f),
-                        shape = FullPillShape,
-                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding
-                    ) {
-                        Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Cancel", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                TextButton(
-                    onClick = onLogs,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        Icons.Filled.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Logs", style = MaterialTheme.typography.labelLarge)
-                }
-                TextButton(
-                    onClick = onManage,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Delete", style = MaterialTheme.typography.labelLarge)
-                }
-                IconButton(onClick = onView) {
-                    Icon(
-                        Icons.Filled.OpenInNew,
-                        contentDescription = "Buka di browser",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusChip(text: String, color: Color) {
-    Box(
-        modifier = Modifier
-            .background(color, MaterialTheme.shapes.small)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = Color(0xFF111318)
-        )
-    }
-}
-
-@Composable
-private fun ManageRunDialog(
-    run: WorkflowRunInfo,
-    onDismiss: () -> Unit,
-    onDeleteLogs: () -> Unit,
-    onDeleteRun: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Manage Run #${run.id}") },
-        text = {
-            Column {
-                TextButton(
-                    onClick = onDeleteLogs,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Delete Logs Only", modifier = Modifier.weight(1f))
-                }
-                TextButton(
-                    onClick = onDeleteRun,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Delete Entire Run", modifier = Modifier.weight(1f))
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-private fun LogsDialog(
-    run: WorkflowRunInfo,
-    onDismiss: () -> Unit,
-    fetchLogs: suspend () -> String
-) {
-    var logText by remember { mutableStateOf<String?>(null) }
-    val clipboard = LocalClipboardManager.current
-
-    LaunchedEffect(run.id) {
-        logText = fetchLogs()
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            tonalElevation = 0.dp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Run #${run.id} - Logs",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = "Run #${run.runNumber}",
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val text = logText
-                if (text == null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                } else {
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 400.dp)
-                            .verticalScroll(rememberScrollState())
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.small)
-                            .padding(16.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = {
-                        logText?.let { clipboard.setText(AnnotatedString(it)) }
-                    }) {
-                        Text("Copy")
-                    }
-                    TextButton(onClick = onDismiss) {
-                        Text("Close")
-                    }
-                }
+                Text(
+                    text = run.displayTitle.ifBlank { run.headBranch.ifBlank { "workflow_dispatch" } },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+            StatusChip(tone = tone)
+        }
+
+        VGap(AppSpacing.sm)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${Format.relative(run.createdAt)} · ${Format.duration(run.createdAt, run.updatedAt) ?: "-"}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            AppIconButton(
+                icon = Icons.Rounded.Terminal,
+                contentDescription = "Lihat log",
+                onClick = onOpen
+            )
+            AppIconButton(
+                icon = Icons.Rounded.MoreVert,
+                contentDescription = "Kelola run",
+                onClick = onManage
+            )
         }
     }
 }
 
-private fun formatTime(isoDate: String): String {
-    return try {
-        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-        fmt.timeZone = TimeZone.getTimeZone("UTC")
-        val date = fmt.parse(isoDate) ?: return isoDate.take(10)
-        val outFmt = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.US)
-        outFmt.format(date)
-    } catch (_: Exception) {
-        isoDate.take(10)
+@Composable
+private fun CodeSheet(
+    code: String,
+    onCodeChange: (String) -> Unit,
+    isTriggering: Boolean,
+    onDismiss: () -> Unit,
+    onRun: () -> Unit
+) {
+    AppBottomSheet(
+        onDismissRequest = onDismiss,
+        title = "Jalankan workflow",
+        subtitle = "BagasZkyn/studentcolab · student.yml",
+        leadingIcon = Icons.Rounded.Bolt
+    ) {
+        AppTextField(
+            value = code,
+            onValueChange = onCodeChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = "Kode akses CRD",
+            placeholder = "Tempel kode akses komputer di sini…",
+            supportingText = "Kode ini dikirim ke workflow sebagai input `student_code`.",
+            enabled = !isTriggering,
+            singleLine = false,
+            minLines = 4,
+            maxLines = 8,
+            textStyle = MaterialTheme.typography.bodyMedium
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+        ) {
+            AppButton(
+                text = "Batal",
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+                style = AppButtonStyle.Tonal,
+                feedback = FeedbackKind.None,
+                enabled = !isTriggering
+            )
+            AppButton(
+                text = "Jalankan",
+                onClick = onRun,
+                modifier = Modifier.weight(1f),
+                icon = Icons.Rounded.PlayArrow,
+                loading = isTriggering,
+                enabled = code.isNotBlank()
+            )
+        }
     }
 }
 
-private fun openInBrowser(context: Context, url: String) {
-    if (url.isBlank()) return
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    } catch (_: Exception) {}
+@Composable
+private fun LogsSheet(
+    run: WorkflowRunInfo,
+    token: String,
+    viewModel: WorkflowViewModel,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var logs by remember(run.id) { mutableStateOf<String?>(null) }
+    var isLoading by remember(run.id) { mutableStateOf(true) }
+    var loadedAt by remember(run.id) { mutableStateOf(0L) }
+
+    LaunchedEffect(run.id, loadedAt) {
+        isLoading = true
+        logs = viewModel.fetchLogs(token, run.id)
+        isLoading = false
+    }
+
+    // Run yang masih berjalan: log ikut diperbarui tiap 6 detik.
+    LaunchedEffect(run.id, run.isActive) {
+        while (run.isActive) {
+            delay(6_000)
+            loadedAt = System.currentTimeMillis()
+        }
+    }
+
+    AppBottomSheet(
+        onDismissRequest = onDismiss,
+        title = "Log run #${run.runNumber}",
+        subtitle = "Diperbarui ${Format.relative(run.updatedAt)}",
+        leadingIcon = Icons.Rounded.Terminal
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 180.dp, max = 420.dp)
+        ) {
+            when {
+                isLoading && logs == null -> {
+                    InlineLoading(message = "Mengambil log…")
+                }
+
+                else -> {
+                    Text(
+                        text = logs ?: "Log tidak tersedia.",
+                        style = com.nathan.workspace.ui.theme.AppCodeStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                    )
+                }
+            }
+        }
+
+        if (isLoading && logs != null) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+        ) {
+            AppButton(
+                text = "Salin log",
+                onClick = {
+                    AppIntents.copyText(context, "Log run #${run.runNumber}", logs.orEmpty())
+                    Feedback.tap()
+                },
+                modifier = Modifier.weight(1f),
+                style = AppButtonStyle.Tonal,
+                icon = Icons.Rounded.ContentCopy,
+                enabled = !logs.isNullOrBlank(),
+                feedback = FeedbackKind.None
+            )
+            AppButton(
+                text = "Segarkan",
+                onClick = { loadedAt = System.currentTimeMillis() },
+                modifier = Modifier.weight(1f),
+                icon = Icons.Rounded.Refresh,
+                feedback = FeedbackKind.None
+            )
+        }
+    }
 }

@@ -6,6 +6,24 @@ Diperiksa: **17 Agustus 2026** (langsung dari Maven metadata + tabel kompatibili
 
 ---
 
+## 0. Update v3.0 — Material 3 Expressive (18 Okt 2026)
+
+| Komponen | Sebelum (2.7) | Sekarang (3.0) | Catatan |
+|---|---|---|---|
+| Compose BOM | 2026.08.00 | **2026.09.00** | Menarik ui/foundation/animation 1.12.x. |
+| androidx.compose.material3 | 1.4.0 (dari BOM) | **1.5.0-beta01** (dipin eksplisit di luar BOM) | API ekspresif: `MaterialExpressiveTheme`, `MotionScheme`, `ShortNavigationBar`, `LoadingIndicator`/`ContainedLoadingIndicator`, `LinearWavyProgressIndicator`, `MaterialShapes`+`Morph`. Semua lewat opt-in `@ExperimentalMaterial3ExpressiveApi`. |
+| androidx.graphics:graphics-shapes | — | **1.1.0** | `RoundedPolygon`/`Morph` untuk `MorphShape`/`MorphIcon`. |
+| material3-window-size-class | — | ada di katalog, **tidak dipakai** | Layout adaptif memakai `LocalConfiguration.screenWidthDp` (tanpa API eksperimental). |
+| androidx.compose.foundation | via BOM | via BOM (eksplisit) | `FlowRow`/`ChipRow`, `PullToRefreshBox` (dipakai `AppScreenScaffold`). |
+| Font | sans-serif sistem | **Inter variable** (`res/font/inter_variable.ttf`) | Bobot via `FontVariation.Settings`; lisensi `licenses/Inter-OFL.txt`. |
+| Aset suara | — | **8 WAV di `res/raw`** (~80 KB) | Digenerate `tools/generate_sounds.py`, diputar lewat SoundPool. |
+| Izin manifest | INTERNET, REQUEST_INSTALL_PACKAGES | **+ VIBRATE** | Haptik untuk umpan balik tombol/navigasi. |
+| Versi aplikasi | 2.7 (versionCode 11) | **3.0 (versionCode 12)** | |
+
+`assembleDebug` tetap hijau; `material3 1.5.0-beta01` belum masuk BOM stabil sehingga harus dipin sendiri — periksa ulang saat BOM berikutnya sudah membawa 1.5.x stabil.
+
+---
+
 ## 1. Tabel semua dependency
 
 | # | Komponen | Versi saat ini | Versi terbaru (stable) | Update? | Catatan |

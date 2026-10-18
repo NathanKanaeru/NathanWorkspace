@@ -1,9 +1,9 @@
 # NathanWorkspace
 
 ---
-version: alpha
+version: 3.0
 name: NathanWorkspace
-description: Clean, modern, and simple but elegant
+description: A developer's terminal in your pocket — dark, precise, quietly expressive
 colors:
   primary: "#a6c8ff"
   surfaceTint: "#a6c8ff"
@@ -54,6 +54,12 @@ colors:
   surfaceContainer: "#1d2024"
   surfaceContainerHigh: "#282a2f"
   surfaceContainerHighest: "#32353a"
+status:
+  queued: "#a6c8ff"
+  running: "#70d6b0"
+  success: "#52c77a"
+  cancelled: "#f5c542"
+  failure: "#ff8a80"
 typography:
   display-large:
     fontFamily: Inter
@@ -130,12 +136,44 @@ typography:
     fontSize: 9px
     fontWeight: 500
     lineHeight: 1.4
+  code:
+    fontFamily: JetBrains Mono (fallback: monospace)
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.45
+motion:
+  duration-short1: 50ms
+  duration-short2: 100ms
+  duration-short3: 150ms
+  duration-short4: 200ms
+  duration-medium1: 250ms
+  duration-medium2: 300ms
+  duration-medium3: 350ms
+  duration-medium4: 400ms
+  duration-long1: 450ms
+  duration-long2: 500ms
+  easing-standard: "cubic-bezier(0.2, 0, 0, 1)"
+  easing-standard-decelerate: "cubic-bezier(0, 0, 0, 1)"
+  easing-standard-accelerate: "cubic-bezier(0.3, 0, 1, 1)"
+  easing-emphasized: "cubic-bezier(0.2, 0, 0, 1)"
+  easing-emphasized-decelerate: "cubic-bezier(0.05, 0.7, 0.1, 1)"
+  easing-emphasized-accelerate: "cubic-bezier(0.3, 0, 0.8, 0.15)"
+  spring-spatial: "dampingRatio 0.75, stiffness 380"
+  spring-effects: "dampingRatio 1.0, stiffness 1600"
+  reduced-motion: "animator duration scale 0 → all transitions snap to final state"
+elevation:
+  level0: "{colors.surfaceContainerLowest}"
+  level1: "{colors.surfaceContainerLow}"
+  level2: "{colors.surfaceContainer}"
+  level3: "{colors.surfaceContainerHigh}"
+  level4: "{colors.surfaceContainerHighest}"
+  shadow: "none inside the app layout"
 rounded:
   xs: 4px
   sm: 8px
   md: 12px
   lg: 16px
-  xl: 24px
+  xl: 28px
   full: 9999px
 spacing:
   xs: 4px
@@ -143,6 +181,15 @@ spacing:
   md: 16px
   lg: 24px
   xl: 48px
+sound:
+  tap: "50ms muted tick — primary buttons, list rows"
+  nav: "105ms two-tone blip — tab and destination changes"
+  toggle-on/off: "155ms rising/falling pair — switches and segmented controls"
+  success: "430ms ascending arpeggio — workflow run finished green"
+  error: "300ms low detuned thud — failures, blocked navigation, destructive confirm"
+  download-done: "450ms ding-dong — asset finished downloading"
+  install: "210ms upward chirp — APK installer handoff"
+  policy: "sonification stream, opt-out switch, never loops, never plays outside user action"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -150,12 +197,7 @@ components:
     typography: "{typography.label-large}"
     rounded: "{rounded.full}"
     padding: "{spacing.md}"
-    height: "40px"
-  button-primary-hover:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.onPrimary}"
-    stateLayer: "{colors.onPrimary}"
-    stateLayerOpacity: "8%"
+    height: "48px"
   button-primary-pressed:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.onPrimary}"
@@ -166,154 +208,187 @@ components:
     backgroundOpacity: "12%"
     textColor: "{colors.onSurface}"
     textOpacity: "38%"
-  button-secondary:
+  button-tonal:
     backgroundColor: "{colors.secondaryContainer}"
     textColor: "{colors.onSecondaryContainer}"
     typography: "{typography.label-large}"
     rounded: "{rounded.full}"
-    padding: "{spacing.md}"
-    height: "40px"
-  button-secondary-hover:
-    backgroundColor: "{colors.secondaryContainer}"
-    textColor: "{colors.onSecondaryContainer}"
-    stateLayer: "{colors.onSecondaryContainer}"
-    stateLayerOpacity: "8%"
+    height: "48px"
   button-text:
     backgroundColor: "transparent"
     textColor: "{colors.primary}"
     typography: "{typography.label-large}"
     rounded: "{rounded.full}"
-    padding: "{spacing.sm}"
     height: "40px"
-  button-text-hover:
+  icon-button:
     backgroundColor: "transparent"
-    textColor: "{colors.primary}"
-    stateLayer: "{colors.primary}"
-    stateLayerOpacity: "8%"
+    textColor: "{colors.onSurfaceVariant}"
+    rounded: "{rounded.full}"
+    size: "40px visual, 48px touch target"
   input-field:
     backgroundColor: "{colors.surfaceContainerHighest}"
     textColor: "{colors.onSurface}"
     typography: "{typography.body-large}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.lg}"
     padding: "{spacing.md}"
-    height: "56px"
     outlineColor: "{colors.outline}"
-    outlineWidth: "1px"
+    outlineWidth: "0px (filled)"
   input-field-focused:
-    backgroundColor: "{colors.surfaceContainerHighest}"
-    textColor: "{colors.onSurface}"
     outlineColor: "{colors.primary}"
     outlineWidth: "2px"
   input-field-error:
-    backgroundColor: "{colors.surfaceContainerHighest}"
-    textColor: "{colors.error}"
     outlineColor: "{colors.error}"
     outlineWidth: "2px"
-  input-field-disabled:
-    backgroundColor: "{colors.onSurface}"
-    backgroundOpacity: "4%"
-    textColor: "{colors.onSurface}"
-    textOpacity: "38%"
-    outlineColor: "{colors.onSurface}"
-    outlineOpacity: "12%"
-    outlineWidth: "1px"
   card:
     backgroundColor: "{colors.surfaceContainerLow}"
     textColor: "{colors.onSurface}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.lg}"
     padding: "{spacing.md}"
+  card-hero:
+    backgroundColor: "{colors.surfaceContainer}"
+    textColor: "{colors.onSurface}"
+    rounded: "{rounded.xl}"
+    padding: "{spacing.lg}"
   chip:
-    backgroundColor: "{colors.surfaceContainerLow}"
+    backgroundColor: "{colors.surfaceContainerHigh}"
     textColor: "{colors.onSurfaceVariant}"
     typography: "{typography.label-large}"
     rounded: "{rounded.sm}"
-    padding: "{spacing.sm}"
     height: "32px"
   chip-selected:
     backgroundColor: "{colors.secondaryContainer}"
     textColor: "{colors.onSecondaryContainer}"
+  nav-bar:
+    backgroundColor: "{colors.surfaceContainer}"
+    indicatorColor: "{colors.secondaryContainer}"
+    indicatorShape: "{rounded.full}"
+    iconColor: "{colors.onSurfaceVariant}"
+    iconColorSelected: "{colors.onSecondaryContainer}"
+    height: "72px"
+  nav-rail:
+    backgroundColor: "{colors.surfaceContainer}"
+    width: "88px"
+    shownAt: "≥600dp window width"
+  top-app-bar:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.onSurface}"
+    typography: "{typography.title-large}"
+    scrollBehavior: "enterAlways, pinned large title"
+  sheet:
+    backgroundColor: "{colors.surfaceContainerHigh}"
+    rounded: "{rounded.xl} top corners"
+    scrim: "{colors.scrim} at 32%"
+    typography: "{typography.body-medium}"
+  snackbar:
+    backgroundColor: "{colors.inverseSurface}"
+    textColor: "{colors.inverseOnSurface}"
+    actionColor: "{colors.inversePrimary}"
+    rounded: "{rounded.sm}"
+  progress:
+    trackColor: "{colors.surfaceContainerHighest}"
+    indicatorColor: "{colors.primary}"
+    shape: "{rounded.full}"
+  skeleton:
+    backgroundColor: "{colors.surfaceContainerHigh}"
+    shimmerHighlight: "{colors.surfaceContainerHighest}"
+    rounded: "{rounded.md}"
   tooltip:
     backgroundColor: "{colors.inverseSurface}"
     textColor: "{colors.inverseOnSurface}"
     typography: "{typography.body-small}"
     rounded: "{rounded.xs}"
-    padding: "{spacing.sm}"
 ---
 
 ## Overview
 
-NathanWorkspace is a developer's environment, not a consumer toy. Every pixel is pared to what matters — code, output, navigation — and nothing more. The aesthetic is clean to the point of being invisible: dark surfaces recede so that your work stays foreground, while a restrained blue accent (`primary`, `#a6c8ff`) appears only where a decision is needed, never for decoration.
+NathanWorkspace is a control room, not a toy. It talks to GitHub Actions, watches releases, and embeds a Chrome Remote Desktop session — so the interface is built to disappear the moment real work starts. Surfaces stay dark and tonal; the sky-blue accent (`primary`, `#a6c8ff`) appears only where a decision is required.
 
-The interface is built for focus sessions and long terminal hours. No glossy surfaces, no decorative flourishes, no animation for its own sake. The dark scheme (`background` settles at `#111318`) is the default because most coding happens at night or in low-light environments, and a luminous interface would fight the user's concentration. The few color accents — slate (`secondary`, `#bdc7dc`) for metadata, lavender (`tertiary`, `#dabde2`) for rare highlights — are desaturated so they sit quietly beside syntax-highlighted code without competing.
+Version 3.0 keeps the palette and the discipline, and adds the **expressive** layer of Material 3: motion that has weight, shapes that flex when they change state, and feedback you can feel. The difference between v2 and v3 is not color — it is behavior. A tab change bends and settles instead of cutting; a workflow that finishes green announces itself with a short arpeggio and a chip that morphs; a blocked navigation thuds once, low and quiet, instead of shouting in red.
 
-Image content, where it appears, follows the same rule: minimalist photography with clean compositions, high signal-to-noise ratio. Every element that survives the edit earns its place.
+Two rules keep the expressiveness from becoming noise. First, every animation must communicate a state change that already exists in the data — nothing animates just to look alive. Second, every animation has a respectfully reduced twin: when the system asks for reduced motion, transitions resolve immediately to their final state and the app is still completely legible.
+
+### Design decisions
+
+- **Dark first, light supported.** The primary scheme is dark (`background`, `#111318`); light mode mirrors the same roles with the paper scale documented in Colors.
+- **Typography is real now.** Inter ships with the app as a variable font (`wght` 100–900), so headings and labels keep the intended rhythm instead of inheriting whatever sans-serif the device defaults to. Log output uses a monospace companion so terminal text stays aligned.
+- **Sound is optional and tiny.** Eight synthesized effects, all under 20 KB, played on the sonification stream so the device's sound-effects volume (and silent mode) is respected. One switch turns the whole layer off.
+- **Depth is tonal.** No shadows inside the app layout — progression between `surfaceContainerLow` and `surfaceContainerHighest` does the work.
 
 - **Main color scheme:** Dark
-- **Design framework:** Material Design 3
+- **Design framework:** Material Design 3 (Expressive)
 - **Iconography:** Material Symbols, Rounded
 - **Image style:** Minimalist photography with clean compositions
 
 ## Colors
 
-The palette orbits a single origin — deep navy (`#1e3a5f`) — which the M3 algorithm expands into a full 49-role system. The result is a restrained, professional palette that never feels playful or trendy.
+The palette still orbits a single navy origin (`#1e3a5f`) expanded by the M3 tonal algorithm into a full role system. Nothing in the v3 redesign touched a hex value: the work was structural — completing roles that were missing (dim/bright surfaces, fixed variants, scrim) and giving the status colors a real home.
 
-- **Sky blue** (`primary`, `#a6c8ff`) is the single interactive accent. It appears on buttons, focus indicators, and links — never on surfaces or backgrounds. In light mode, the same role deepens to a more assertive `#3d5f90`.
-- **Slate** (`secondary`, `#bdc7dc`) carries utilitarian text: captions, metadata, secondary actions. It is the quiet workhorse of the system.
-- **Lavender** (`tertiary`, `#dabde2`) is reserved for rare highlights — badges, experimental features, or anything that needs to be noticed without triggering urgency.
-- **Red** (`error`, `#ffb4ab`) follows the M3 error convention: used only for destructive actions and validation failures.
-- **Surfaces** step through five tonal levels from `surfaceContainerLowest` (`#0c0e13`) to `surfaceContainerHighest` (`#32353a`). In light mode, these invert to a warm paper scale from `#ffffff` down to `#e1e2e9`. The progression is engineered to feel like stacking cards on a desk — each layer reads as physically closer, never as a separate color.
+- **Sky blue** (`primary`, `#a6c8ff`) is the only interactive accent: primary buttons, focus rings, links, active progress. It never paints a background.
+- **Slate** (`secondary`, `#bdc7dc`) carries metadata — chips, captions, secondary buttons.
+- **Lavender** (`tertiary`, `#dabde2`) is reserved for rare highlights: beta markers, experimental switches, the "from token" repo source badge.
+- **Red** (`error`, `#ffb4ab`) means destructive or failed, and nothing else. Destructive confirmations always take it; so do blocked navigations.
+- **Surfaces** step through five tonal levels, from `surfaceContainerLowest` (`#0c0e13`) for the page behind everything, to `surfaceContainerHighest` (`#32353a`) for snackbars and the highest interactive layer. Cards land on `surfaceContainerLow` (`#191c20`); sheets and dialogs rise to `surfaceContainerHigh` (`#282a2f`).
+- **Status colors** are their own small vocabulary — queued blue (`#a6c8ff`), running mint (`#70d6b0`), success green (`#52c77a`), cancelled amber (`#f5c542`), failure coral (`#ff8a80`). They are fixed across both schemes so a run's meaning never shifts with the theme, and every chip pairs them with a dark neutral foreground for contrast.
 
-The fixed color variants (`primaryFixed`, `secondaryFixed`, `tertiaryFixed`) stay constant across light and dark modes, ensuring brand-owned elements like the product logo or status badges never shift hue.
+In light mode the roles invert onto a paper scale anchored at `#f9f9ff`. The interactive accent deepens to `#3d5f90` so it stays legible against white, and the status colors keep their hues.
 
 ## Typography
 
-One typeface, two roles. **Inter** serves at every level — its even rhythm and generous x-height make it equally comfortable at 57px display sizes and 11px label sizes. Using a single family eliminates the pairing friction that plagues multi-font systems and enforces visual consistency across the interface.
+One family, two voices. **Inter** handles every level of the M3 scale — the same even rhythm that makes 57px display type work also keeps 11px labels readable. **JetBrains Mono** appears only for machine output: workflow logs, CRON-style metadata, download speed readouts. Mixing them anywhere else is forbidden.
 
-The hierarchy is conventional M3: display levels (`display-large`, `57px`) are for hero moments like welcome screens or empty states; headlines (`headline-large`, `33px`) introduce sections; titles (`title-medium`, `16px`, weight 500) label cards, dialogs, and nav destinations. Body text (`body-large`, `16px`) and its smaller siblings (`body-medium`, `13px`; `body-small`, `11px`) carry content at weight 400 — light enough to read comfortably at length when set in Inter's open counters.
+The bundled variable font gives us weight as a continuum: headlines render at 400, titles and labels at 500, and button text at 500. Letter-spacing is left at Inter's natural tracking — the family is metrically balanced and forcing uppercase or wide tracking works against it.
 
-Labels (`label-large` through `label-small`) are the only levels that shift tracking: they gain weight (500) but remain the same font family, so they stand out without introducing a new visual voice. Letter-spacing is left at Inter's default — the font is metrically balanced for its natural tracking, and forcing uppercase or wider spacing would work against its design.
+The scale itself follows the M3 hierarchy. Display sizes belong to hero moments — the login screen and empty states. Headlines introduce sections; titles label cards, sheets, and destinations. Body text carries content at 400 weight. Labels are the only levels that shift emphasis, gaining weight rather than size.
 
 ## Layout
 
-The layout is fluid on mobile devices, transitioning to a maximum content width of 1200px on larger screens. Components align to a four-column grid on narrow viewports and a twelve-column grid on wide ones, with 16px (`spacing.md`) gutters throughout.
+Layout is fluid on phones and becomes an **adaptive** shell from 600dp upward: the bottom navigation bar is replaced by a navigation rail, content keeps a 24px gutter, and card widths stop growing past a comfortable reading measure instead of stretching edge to edge on tablets.
 
-The spacing scale follows the geometric progression set by `spacing.md` (16px): `xs` (4px) for the tightest inner padding within dense UIs like toolbars or status bars; `sm` (8px) for chip and tag interiors; `md` (16px) for card padding and section gutters; `lg` (24px) for separating major regions; and `xl` (48px) for page-level margins and large empty states. Every distance is a named step — arbitrary px values are not used.
+The spacing scale is geometric around `spacing.md` (16px): `xs` for chip interiors and icon gaps, `sm` for tight rows, `md` for card padding, `lg` for page gutters and between-card rhythm, `xl` for hero and empty-state breathing room. Arbitrary pixel values are not used anywhere in the app.
 
-Containers and cards hold their children at `spacing.md` internal padding. When nested, each card indents by one spacing step to create an implied tree structure without relying on lines or borders.
+Containers hold their children at `spacing.md`. When cards nest — a release inside a downloads section, a step inside a job — each level indents by one spacing step, creating hierarchy without drawing a single border.
+
+Bottom sheets follow the same grid: `spacing.lg` padding, a drag handle at the top center, primary action at the bottom edge where a thumb naturally rests.
 
 ## Elevation & Depth
 
-NathanWorkspace uses tonal layering, not shadows, to convey depth. The M3 surface container system defines five elevation levels: the page sits on `surfaceContainerLowest` (`#0c0e13`); cards and panels lift to `surfaceContainerLow` (`#191c20`); modals, menus, and pickers stand on `surfaceContainer` (`#1d2024`); dialogs and bottom sheets on `surfaceContainerHigh` (`#282a2f`); and the highest interactive elements — snackbars, tooltips — on `surfaceContainerHighest` (`#32353a`).
+Depth is tonal, never shadowed. The page sits on `surfaceContainerLowest`; cards lift to `surfaceContainerLow`; sheets and menus stand on `surfaceContainer`; dialogs and bottom sheets on `surfaceContainerHigh`; snackbars and tooltips on `surfaceContainerHighest`. Each step is roughly 12–14% brighter than the one below — enough for the eye to read physical stacking, subtle enough that code indentation guides never compete with it.
 
-The progression is subtle — each step is roughly 12–14% brighter in luminance than the one below. The eye registers the depth as physical stacking without needing shadow to reinforce it. Shadows (`shadow`, `#000000`) exist in the token set but are reserved for the system chrome (window manager decorations) and never used inside the application layout.
+Expressive motion adds the *feeling* of depth where tone only implies it: pressing a button scales it to 0.97 and springs back; opening a sheet slides the surface up over a 32% scrim; a status chip morphs shape as it changes state rather than cross-fading in place. All of it uses the motion tokens defined in the frontmatter, and all of it disappears under reduced-motion.
 
-Tonal elevation keeps the interface feeling flat in the best sense — no drop shadows competing with code indentation guides, no floating buttons casting shadows on the editor surface. What matters is hierarchy, not spectacle.
+Shadows exist in the token set for system chrome only. Nothing inside the app casts one.
 
 ## Shapes
 
-The shape language is architectural — minimal rounding throughout, because sharpness signals precision and professional tooling. The scale starts at `rounded.xs` (4px) for inputs and tooltips — just enough to soften the hardest corner without losing the industrial edge. Cards and panels use `rounded.md` (12px), a deliberate middle ground that reads as intentional but not decorative.
+The shape language stays architectural — sharp enough to read as tooling, rounded enough to feel modern. `rounded.xs` (4px) is gone from major surfaces and now lives only in tooltips and inline code. Inputs take `rounded.lg` (16px) because filled text fields read better with a generous corner. Cards sit at `rounded.lg`, hero panels at `rounded.xl` (28px). Buttons and chips are the exception they always were: pills at `rounded.full`, so a pressable target is recognizable at a glance even when it sits next to code with similar weight.
 
-Buttons are the sole exception: they take `rounded.full` (9999px) to read unambiguously as pressable targets. This is a functional distinction, not an aesthetic one — the pill shape signals affordance at a glance, which matters when the primary action button shares the screen with code that has similar color and weight.
-
-Chips use `rounded.sm` (8px), between inputs and cards. Every radius is drawn from the named scale — no arbitrary values — so that a button, a card, and an input on the same screen share a mathematical relationship even though their radii differ.
+Version 3.0 introduces **shape as a state**: status chips and empty-state illustrations morph between expressive polygons (cookie, clover, scallop forms) when the underlying state changes. The morph is short, subtle, and always paired with a color change — shape never carries meaning alone.
 
 ## Components
 
-Components follow M3's tonal hierarchy with a developer-tool sensibility: the primary action on any screen is the one that saves state or triggers execution, and it earns the filled button treatment (`button-primary` on `primary` container with `label-large` typography). Supporting actions use tonal buttons (`button-secondary` on `secondaryContainer`), and dismissible actions are text-only (`button-text`).
+Components now share one implementation layer, so a chip in the workflow list is literally the same component as a chip in the releases list. That consistency is the point: the app should feel like one hand built it.
 
-All buttons are pill-shaped (height 40px, `rounded.full`) and use `label-large` font for consistent sizing. Disabled states reduce background opacity to 12% of `onSurface` and text opacity to 38% — the element is still legible but clearly out of play.
-
-Input fields are filled (`surfaceContainerHighest` as the track) rather than outlined, keeping the visual noise low. The resting state shows a 1px bottom edge in `outline`; on focus, the edge widens to 2px and shifts to `primary`. On error, it shifts to `error`. The field height (56px) exceeds the M3 default to accommodate code input at `body-large` size without crowding.
-
-Cards are containers at `surfaceContainerLow` with `rounded.md` and `spacing.md` padding — used for file lists, output panels, and settings groups. Chips, compact and 32px tall, surface tags and status filters.
+- **Primary actions** are filled pills on `primary` — trigger a workflow, install an APK, save a repo. Exactly one per screen earns this treatment. Buttons show a spinner inside the same pill while working; the pill never changes size, so the layout never jumps.
+- **Secondary actions** are tonal (`secondaryContainer`) or text buttons. Icon-only actions get a 40px visual circle inside a 48px touch target.
+- **Cards** are `surfaceContainerLow` at `rounded.lg` with `spacing.md` padding. They never show a border unless the card is a target the user can select.
+- **Chips** are 32px tall and used for status and filtering. Status chips are fixed-hue and animated; filter chips are tonal and selectable.
+- **Inputs** are filled on `surfaceContainerHighest` with a 16px corner. Focus rings use `primary` at 2px; errors swap to `error` and add an inline message below the field — never a color-only cue.
+- **Navigation** is a bar on phones and a rail from 600dp. The selected destination gets a pill indicator that animates position with a spring, plus a single short blip of sound and light haptic.
+- **Sheets** replace every legacy dialog: run logs, run management, repo switching, destructive confirmation. Dialogs remain only for the open-source licenses text.
+- **Feedback** is layered: a snackbar for the message, a tonal surface for the action, the sonification effect only on meaningful completions — never on every tap, and never more than one effect per user action.
+- **Loading** uses skeletons shaped like the content that is coming (cards, rows, chips) rather than a centered spinner, and skeletons are stable in height so nothing jumps when data lands.
 
 ## Do's and Don'ts
 
-- Do use `primary` (`#a6c8ff`) for exactly one interactive accent per screen — typically the action that persists the user's work.
-- Don't use `primary` for backgrounds, decorative elements, or non-interactive headers. It is for actions only.
-- Do use tonal elevation (`surfaceContainerLow` through `surfaceContainerHighest`) to show hierarchy. Don't introduce box-shadows.
-- Don't mix multiple font families — Inter is the only typeface in the system.
-- Do use `spacing` scale steps by name (`xs` through `xl`). Don't use arbitrary px values for margins or padding.
-- Don't use `rounded.full` on anything that isn't a button — inputs, cards, chips, and surfaces all take fixed radii from the rounded scale.
-- Do use `error` (`#ffb4ab`) only for destructive actions and validation errors, never for highlighting or branding.
-- Don't introduce new color tokens outside the 49-role palette without first verifying that an existing role (`primaryFixed`, `tertiaryContainer`, etc.) doesn't already cover the use case.
+- Do keep the sky-blue accent for exactly one decision per screen.
+- Don't paint backgrounds, headers, or decoration with `primary`.
+- Do express hierarchy with tonal surfaces; don't add shadows inside the layout.
+- Don't mix font families — Inter for the interface, JetBrains Mono for machine output, and nothing else.
+- Do use named spacing steps (`xs`–`xl`); don't invent pixel values.
+- Do animate state changes that already exist in the data; don't animate decoration.
+- Don't ship motion that ignores reduced-motion — every transition needs its instant twin.
+- Do keep sound effects short (< 500ms), non-repeating, tied to one user action each, and switchable off.
+- Do make every destructive action take `error` color and a confirmation sheet; don't use red for anything else.
+- Do keep touch targets at 48dp even when the visual element is smaller.
+- Don't let status colors drift with the theme — a green run is green in both modes.
+- Don't introduce new color roles without proving an existing one doesn't already cover the case.

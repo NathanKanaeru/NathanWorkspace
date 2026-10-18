@@ -1,72 +1,60 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Panduan kerja di repo ini. **Sumber kebenaran utama ada di [`AGENTS.md`](AGENTS.md)** —
+file ini ringkasannya; kalau ada perbedaan, AGENTS.md yang menang.
 
-## Build & Run
+## Build & run
 
-- **Build APK**: `./gradlew assembleDebug`
-- **Install debug**: `./gradlew installDebug`
-- **Lint**: `./gradlew lint`
-- **Clean**: `./gradlew clean`
-- **Full rebuild**: `./gradlew clean assembleDebug`
-- **Project runs on**: Android SDK 34, minSdk 29, Gradle 8.5, AGP 8.2.2, Kotlin 1.9.22
+```powershell
+./gradlew assembleDebug        # target build satu-satunya (APK debug)
+./gradlew compileDebugKotlin   # cek cepat (~10 dtk incremental)
+./gradlew clean assembleDebug  # build penuh
+```
 
-## Project Architecture
+APK: `app/build/outputs/apk/debug/app-debug.apk`. Toolchain: **AGP 9.3.1 (Kotlin
+built-in) + Gradle 9.5.0 + Kotlin 2.4.10 + Compose BOM 2026.09.00 + Material 3
+1.5.0-beta01**, compileSdk 37 / targetSdk 36 / minSdk 29 / JDK 17.
 
-### Overview
-Single-activity Android app (`LoginActivity` → `MainActivity`) that authenticates with a GitHub Personal Access Token and triggers/displays GitHub Actions workflow runs. Uses ViewPager2 with BottomNavigationView for tab-based navigation. No navigation component — fragments are managed by `FragmentStateAdapter`.
+## Arsitektur singkat
 
-### App Flow
-1. **LoginActivity** — Splash screen → GitHub token input → validates via `GET /user` → saves token+user info to SharedPreferences → navigates to MainActivity
-2. **MainActivity** — Hosts 3 fragments in ViewPager2 with BottomNavigationView:
-   - **WorkflowFragment** (tab 0, default) — Enter a CRD auth code, trigger `student.yml` workflow on `BagasZkyn/studentcolab`, view live logs, cancel runs, see history
-   - **WebViewFragment** (tab 1) — Loads `https://remotedesktop.google.com/access` for Chrome Remote Desktop
-   - **ProfileFragment** (tab 2) — Shows user info, logout button (clears all prefs, returns to LoginActivity)
+Aplikasi Compose murni (tanpa XML layout, Fragment, Navigation Component, atau DI):
 
-### Key Classes
+1. **`LoginActivity`** (launcher, splash) → `LoginScreen`: tempel Personal Access Token,
+   validasi `GET /user`, simpan ke `SharedPreferences("app")`, lanjut ke `MainActivity`.
+   Token yang sudah ada langsung diteruskan tanpa menampilkan form.
+2. **`MainActivity`** → `MainScreen`: `AnimatedContent` berisi 4 tab dengan
+   `ShortNavigationBar` (< 600dp) / `NavigationRail` (≥ 600dp):
+   - **Workflow** — jalankan `student.yml` di `BagasZkyn/studentcolab` (input kode CRD),
+     kartu hero run aktif, riwayat, log/kelola lewat bottom sheet.
+   - **Repo** — rilis dari repo yang dipantau (bawaan `NathanKanaeru/djava-test`,
+     bisa diganti manual / dari token / dari riwayat), unduh–pasang–bagikan APK.
+   - **Web** — Chrome Remote Desktop di WebView (satu instance, state disimpan).
+   - **Profil** — akun, statistik, tema, suara & getaran, penyimpanan, lisensi, keluar.
 
-| Class | Path | Role |
-|---|---|---|
-| `LoginActivity` | `app/.../LoginActivity.kt` | Token auth entry point, splash screen, SharedPreferences persistence |
-| `MainActivity` | `app/.../MainActivity.kt` | ViewPager2 + BottomNavigationView host, page transformer animation |
-| `GitHubApi` | `app/.../api/GitHubApi.kt` | Singleton OkHttp client, all GitHub API calls (validate, trigger, poll logs) |
-| `WorkflowViewModel` | `app/.../viewmodel/WorkflowViewModel.kt` | AndroidViewModel, StateFlow-based, polls runs every 5s, persists to prefs |
-| `WorkflowFragment` | `app/.../ui/WorkflowFragment.kt` | Workflow UI: input, logs, history list, cancel/delete actions |
-| `WebViewFragment` | `app/.../ui/WebViewFragment.kt` | Chrome Remote Desktop WebView with state save/restore |
-| `ProfileFragment` | `app/.../ui/ProfileFragment.kt` | User display, logout with FLAG_ACTIVITY_CLEAR_TASK |
-| `ViewPagerAdapter` | `app/.../adapter/ViewPagerAdapter.kt` | FragmentStateAdapter for 3 tabs |
+## Konvensi wajib
 
-### GitHub API (OkHttp + Gson)
+- **Bahasa Indonesia** untuk semua teks ke pengguna; pesan error dari `GitHubApi.httpMessage`.
+- **Jaringan:** OkHttp + Gson `JsonParser` mentah, semua method `suspend` mengembalikan
+  `Result<T>`. Jangan pernah `?.asString` — pakai `safeString()` dkk (anti `JsonNull`).
+- **State:** `WorkflowViewModel` / `RepoViewModel` (activity-scoped) + `StateFlow`
+  (`collectAsState`). Preferensi global memakai singleton ber-Compose-state:
+  `AppSettings`, `RepoPreferences`.
+- **UI:** selalu pakai komponen di `ui/components/` dan token di `ui/theme/`
+  (warna, tipe, bentuk, motion). Jangan `Button`/`Card`/`Text` polos tanpa alasan.
+- **Umpan balik:** panggil `Feedback.tap()/nav()/toggle(nowOn)/confirm()/error()/downloadCompleted()/install()`.
+- **Animasi:** pakai `motionSpatial()` / `motionEffects()` / `motionValue()` yang otomatis
+  instan saat reduced motion aktif; jangan menulis durasi mentah di layar.
+- **Snackbar:** `showAppSnackbar` itu `suspend` — panggil dari `LaunchedEffect` atau
+  `rememberCoroutineScope().launch { }`.
+- **FileProvider** untuk memasang APK: unduhan ada di
+  `getExternalFilesDir(DIRECTORY_DOWNLOADS)` dan `res/xml/file_paths.xml` harus punya
+  `<external-files-path path="Download/" />`.
 
-- All calls in `GitHubApi` object — raw OkHttp `Request.Builder`, manual JSON parsing with `JsonParser`
-- Custom `safeString()` extension to handle `JsonNull` crashes from Gson
-- Targets: repo `BagasZkyn/studentcolab`, workflow `student.yml`, branch `main`
-- Auth: `Authorization: Bearer <token>` header
-- Endpoints used: user, dispatch workflow, list/get runs, get logs, cancel run, delete logs
+## Hal yang mudah bikin error
 
-### State Management
-
-- **Token/auth**: `SharedPreferences("app")` — github_token, github_login, github_name
-- **Workflow state**: `SharedPreferences("workflow")` — active_run (serialized via Gson) + history (List<LogEntry>)
-- **ViewModel**: `WorkflowViewModel` is `AndroidViewModel`, scoped to activity via `by activityViewModels()`
-- **Polling**: Coroutine job polls `GET /run/{id}` every 5s while workflow is active, auto-stops on completion
-- **Fragments**: Use `repeatOnLifecycle(STARTED)` with `lifecycleScope` for flow collection
-
-### Theme & UI
-
-- Material 3 (`Theme.Material3.DayNight.NoActionBar`) with custom colors (blue primary, teal accent)
-- Custom bottom nav active indicator with full-rounded shape
-- Edge-to-edge with transparent status/nav bars
-- Dark theme support (`values-night/themes.xml`)
-- Splash screen via `androidx.core:core-splashscreen`
-- ViewBinding used throughout (no findViewById)
-
-## Important Notes
-
-- **No tests** — there are no test directories or test dependencies configured
-- **UI language**: Indonesian (error messages, labels)
-- **No CI/CD**: No GitHub Actions or CI config present
-- **ProGuard**: Minimal rules file, minify disabled even for release
-- **Offline-first**: No Room/DB — everything is in SharedPreferences
-- **WebView**: JavaScript + DOM storage enabled, zoom controls (hidden +/- buttons), cache mode LOAD_DEFAULT
-- **ViewPager2**: User input disabled (swipe), offscreenPageLimit=2, custom page transformer (alpha + scale + translation)
+- AGP 9: jangan tambahkan plugin `org.jetbrains.kotlin.android` (Kotlin built-in).
+- `RoundedPolygon` ada di `androidx.graphics.shapes`, bukan `androidx.compose.ui.graphics.vector`.
+- API eksperimental M3 bocor lewat default argument — `AppBottomSheet` tidak mengekspos
+  `sheetState` supaya pemanggil tidak butuh `@OptIn`.
+- Ikon arah (`OpenInNew`, `ArrowBack`, `Logout`, `KeyboardArrowRight`) ada di `Icons.AutoMirrored.*`.
+- `transitionSpec` pada `AnimatedContent` bukan composable — jangan panggil `motionSpatial()` di sana.

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <!-- Aset rilis yang diunduh DownloadManager ke getExternalFilesDir(DIRECTORY_DOWNLOADS).
+         Ini path yang dipakai untuk memasang APK lewat FileProvider. -->
+    <external-files-path name="downloads_external" path="Download/" />
+
+    <!-- Unduhan lama (sebelum v3.0) yang tersimpan di cache. -->
     <cache-path name="cache_downloads" path="downloads/" />
+    <external-cache-path name="external_cache_downloads" path="downloads/" />
 </paths>
