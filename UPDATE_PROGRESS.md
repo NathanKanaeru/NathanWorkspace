@@ -122,4 +122,6 @@ Manual (perlu perangkat — langkah yang disarankan):
 - `material3 1.5.0-beta01` belum masuk BOM stabil — periksa ulang saat BOM berikutnya
   sudah membawa 1.5.x stabil (`DEPENDENCY_UPDATE.md` bagian 0).
 - APK debug ~65 MB karena `material-icons-extended` + tanpa R8 (sama seperti sebelumnya).
-- Tidak ada commit git yang dibuat (semua perubahan ada di working tree).
+- Sudah di-commit dan di-push: `f622977` di `origin/master`
+  ("Redesign UI with Material 3 Expressive, drop the CRD shortcut bar, and make the repo
+  target configurable") — 60 file, +7381/−2272.
