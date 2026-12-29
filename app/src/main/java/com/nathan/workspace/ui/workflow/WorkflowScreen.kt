@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cancel
@@ -29,6 +30,10 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -61,10 +66,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import com.nathan.workspace.api.JobInfo
+import com.nathan.workspace.api.RepoInfo
+import com.nathan.workspace.api.WorkflowInfo
 import com.nathan.workspace.api.WorkflowRunInfo
 import com.nathan.workspace.core.AppIntents
 import com.nathan.workspace.core.Feedback
 import com.nathan.workspace.core.Format
+import com.nathan.workspace.data.RepoPreferences
+import com.nathan.workspace.data.RepoTarget
+import com.nathan.workspace.data.WorkflowPreferences
+import com.nathan.workspace.data.WorkflowTarget
 import com.nathan.workspace.ui.components.AnimatedCount
 import com.nathan.workspace.ui.components.AppBottomSheet
 import com.nathan.workspace.ui.components.AppButton
@@ -77,6 +88,7 @@ import com.nathan.workspace.ui.components.AppIconButton
 import com.nathan.workspace.ui.components.AppIconButtonStyle
 import com.nathan.workspace.ui.components.AppIndeterminateWavyProgress
 import com.nathan.workspace.ui.components.AppListRow
+import com.nathan.workspace.ui.components.AppOutlinedChip
 import com.nathan.workspace.ui.components.AppScreenScaffold
 import com.nathan.workspace.ui.components.AppSectionHeader
 import com.nathan.workspace.ui.components.AppSnackbarTone
@@ -128,7 +140,11 @@ fun WorkflowScreen(
     val reducedMotion = LocalReducedMotion.current
 
     var showCodeSheet by rememberSaveable { mutableStateOf(false) }
-    var code by rememberSaveable { mutableStateOf("") }
+    var showTargetSheet by rememberSaveable { mutableStateOf(false) }
+    val target = WorkflowPreferences.target
+    var inputValues by remember(target) {
+        mutableStateOf(target.inputs.associate { it.name to it.defaultValue })
+    }
     var logsRunId by rememberSaveable { mutableStateOf<Long?>(null) }
     var jobsRunId by rememberSaveable { mutableStateOf<Long?>(null) }
     var manageRunId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -236,7 +252,7 @@ fun WorkflowScreen(
             TriggerEvent.Success -> {
                 Feedback.confirm()
                 showCodeSheet = false
-                code = ""
+                inputValues = target.inputs.associate { it.name to it.defaultValue }
                 snackbarHostState.showAppSnackbar(
                     message = "Workflow dijalankan. Menunggu run baru muncul…",
                     tone = AppSnackbarTone.Success
@@ -255,9 +271,21 @@ fun WorkflowScreen(
         }
     }
 
+    val targetEvent by viewModel.targetEvent.collectAsStateWithLifecycle()
+    LaunchedEffect(targetEvent) {
+        val next = targetEvent ?: return@LaunchedEffect
+        showTargetSheet = false
+        Feedback.confirm()
+        snackbarHostState.showAppSnackbar(
+            message = "Workflow kini memakai ${next.label}",
+            tone = AppSnackbarTone.Success
+        )
+        viewModel.consumeTargetEvent()
+    }
+
     AppScreenScaffold(
         title = "Workflow",
-        subtitle = "BagasZkyn/studentcolab · student.yml",
+        subtitle = target.label,
         snackbarHostState = snackbarHostState,
         isRefreshing = isRefreshing,
         onRefresh = { viewModel.pullRefresh(token) },
@@ -282,6 +310,13 @@ fun WorkflowScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.compact)
         ) {
+            item {
+                WorkflowTargetCard(
+                    target = target,
+                    onSwitch = { showTargetSheet = true }
+                )
+            }
+
             if (isLoading && runs.isEmpty()) {
                 items(3) {
                     SkeletonCard()
@@ -461,15 +496,21 @@ fun WorkflowScreen(
     }
 
     if (showCodeSheet) {
-        CodeSheet(
-            code = code,
-            onCodeChange = { code = it },
+        RunWorkflowSheet(
+            target = target,
+            inputValues = inputValues,
+            onInputChange = { name, value -> inputValues = inputValues + (name to value) },
             isTriggering = isTriggering,
             onDismiss = { if (!isTriggering) showCodeSheet = false },
-            onRun = {
-                val value = code.trim()
-                if (value.isNotBlank()) viewModel.startRun(value, token)
-            }
+            onRun = { viewModel.startRun(inputValues, token) }
+        )
+    }
+
+    if (showTargetSheet) {
+        WorkflowTargetSheet(
+            token = token,
+            viewModel = viewModel,
+            onDismiss = { showTargetSheet = false }
         )
     }
 
@@ -893,32 +934,94 @@ private fun RunCard(
 }
 
 @Composable
-private fun CodeSheet(
-    code: String,
-    onCodeChange: (String) -> Unit,
+private fun WorkflowTargetCard(
+    target: WorkflowTarget,
+    onSwitch: () -> Unit
+) {
+    AppCard(contentPadding = PaddingValues(AppSpacing.md)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.compact)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = target.owner,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = target.repo,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${target.workflowName} · ${target.workflowFile} · ${target.ref}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            AppButton(
+                text = "Ganti",
+                onClick = onSwitch,
+                style = AppButtonStyle.Tonal,
+                icon = Icons.Rounded.SwapHoriz
+            )
+        }
+    }
+}
+
+@Composable
+private fun RunWorkflowSheet(
+    target: WorkflowTarget,
+    inputValues: Map<String, String>,
+    onInputChange: (String, String) -> Unit,
     isTriggering: Boolean,
     onDismiss: () -> Unit,
     onRun: () -> Unit
 ) {
+    val canRun = target.inputs.none { it.required && inputValues[it.name].isNullOrBlank() }
     AppBottomSheet(
         onDismissRequest = onDismiss,
         title = "Jalankan workflow",
-        subtitle = "BagasZkyn/studentcolab · student.yml",
+        subtitle = "${target.label} · ${target.ref}",
         leadingIcon = Icons.Rounded.Bolt
     ) {
-        AppTextField(
-            value = code,
-            onValueChange = onCodeChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = "Kode akses CRD",
-            placeholder = "Tempel kode akses…",
-            supportingText = "Dikirim sebagai input `student_code`.",
-            enabled = !isTriggering,
-            singleLine = false,
-            minLines = 2,
-            maxLines = 4,
-            textStyle = MaterialTheme.typography.bodyMedium
-        )
+        if (target.inputs.isEmpty()) {
+            Text(
+                text = "Workflow ini tidak butuh input. Run akan dibuat di branch ${target.ref}.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            target.inputs.forEach { input ->
+                AppTextField(
+                    value = inputValues[input.name].orEmpty(),
+                    onValueChange = { onInputChange(input.name, it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = input.description.ifBlank { input.name } +
+                        if (input.required) " *" else "",
+                    placeholder = if (input.name == "student_code") {
+                        "Tempel kode akses…"
+                    } else {
+                        input.defaultValue.ifBlank { input.name }
+                    },
+                    supportingText = "Input `${input.name}`" +
+                        if (input.required) " · wajib" else " · opsional",
+                    enabled = !isTriggering,
+                    singleLine = input.name != "student_code",
+                    minLines = if (input.name == "student_code") 2 else 1,
+                    maxLines = if (input.name == "student_code") 4 else 1,
+                    textStyle = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
@@ -937,8 +1040,263 @@ private fun CodeSheet(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Rounded.PlayArrow,
                 loading = isTriggering,
-                enabled = code.trim().isNotEmpty()
+                enabled = canRun
             )
+        }
+    }
+}
+
+@Composable
+private fun WorkflowTargetSheet(
+    token: String,
+    viewModel: WorkflowViewModel,
+    onDismiss: () -> Unit
+) {
+    val userRepos by viewModel.userRepos.collectAsStateWithLifecycle()
+    val isReposLoading by viewModel.isReposLoading.collectAsStateWithLifecycle()
+    val pickerWorkflows by viewModel.pickerWorkflows.collectAsStateWithLifecycle()
+    val isWorkflowsLoading by viewModel.isWorkflowsLoading.collectAsStateWithLifecycle()
+    val isApplying by viewModel.isApplyingTarget.collectAsStateWithLifecycle()
+    val pickerError by viewModel.pickerError.collectAsStateWithLifecycle()
+
+    var manual by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedRepo by remember { mutableStateOf<RepoInfo?>(null) }
+
+    val current = WorkflowPreferences.target
+    val history = WorkflowPreferences.history
+    val repoTabTarget = RepoPreferences.target
+    val parsed = RepoTarget.parse(manual)
+
+    LaunchedEffect(Unit) { viewModel.loadUserRepos(token) }
+
+    fun chooseRepo(repo: RepoInfo) {
+        selectedRepo = repo
+        viewModel.loadWorkflows(token, RepoTarget(repo.owner, repo.name))
+    }
+
+    AppBottomSheet(
+        onDismissRequest = onDismiss,
+        title = if (selectedRepo == null) "Pilih repo workflow" else "Pilih workflow",
+        subtitle = if (selectedRepo == null) {
+            "Aktif: ${current.label}"
+        } else {
+            selectedRepo?.fullName.orEmpty()
+        },
+        leadingIcon = Icons.Rounded.Folder
+    ) {
+        if (pickerError != null) {
+            Text(
+                text = pickerError.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        val repo = selectedRepo
+        if (repo == null) {
+            AppTextField(
+                value = manual,
+                onValueChange = { manual = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = "Repo manual",
+                placeholder = "owner/repo",
+                supportingText = if (manual.isNotBlank() && parsed == null) {
+                    "Format: owner/repo atau tautan GitHub"
+                } else {
+                    null
+                },
+                isError = manual.isNotBlank() && parsed == null,
+                leadingIcon = Icons.Rounded.Link
+            )
+            AppButton(
+                text = "Lihat workflow repo ini",
+                onClick = {
+                    parsed?.let { target ->
+                        viewModel.loadWorkflowsForManualRepo(token, target) { info ->
+                            selectedRepo = info
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                style = AppButtonStyle.Tonal,
+                icon = Icons.Rounded.Search,
+                enabled = parsed != null,
+                loading = isWorkflowsLoading
+            )
+
+            AppSectionHeader(title = "Sesuai konteks")
+            ChipRow {
+                AppOutlinedChip(
+                    label = "Repo aktif: ${repoTabTarget.fullName}",
+                    leadingIcon = Icons.Rounded.Folder,
+                    onClick = {
+                        viewModel.loadWorkflowsForManualRepo(token, repoTabTarget) { info ->
+                            selectedRepo = info
+                        }
+                    }
+                )
+                AppOutlinedChip(
+                    label = "Bawaan: ${WorkflowTarget.Default.fullName}",
+                    leadingIcon = Icons.Rounded.History,
+                    onClick = { viewModel.applySavedTarget(token, WorkflowTarget.Default) }
+                )
+            }
+
+            if (history.isNotEmpty()) {
+                AppSectionHeader(title = "Terakhir dipakai")
+                ChipRow {
+                    history.forEach { item ->
+                        AppOutlinedChip(
+                            label = item.label,
+                            leadingIcon = Icons.Rounded.History,
+                            onClick = { viewModel.applySavedTarget(token, item) }
+                        )
+                    }
+                }
+            }
+
+            AppSectionHeader(
+                title = "Repo yang bisa diakses",
+                subtitle = when {
+                    isReposLoading && userRepos.isEmpty() -> "Memuat daftar repo…"
+                    userRepos.isEmpty() -> "Daftar repo kosong"
+                    else -> "${userRepos.size} repo terbaru"
+                },
+                action = {
+                    AppIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "Muat ulang daftar repo",
+                        onClick = { viewModel.reloadUserRepos(token) }
+                    )
+                }
+            )
+
+            if (userRepos.isNotEmpty()) {
+                AppTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "Cari repo",
+                    placeholder = "nama repo atau owner",
+                    singleLine = true,
+                    leadingIcon = Icons.Rounded.Search
+                )
+                val filtered = remember(userRepos, query) {
+                    if (query.isBlank()) userRepos
+                    else userRepos.filter { it.fullName.contains(query.trim(), ignoreCase = true) }
+                }
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = "Tidak ada repo yang cocok dengan pencarian.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                    ) {
+                        items(filtered.take(60), key = { it.id }) { item ->
+                            AppListRow(
+                                title = item.fullName,
+                                subtitle = item.description.ifBlank {
+                                    listOfNotNull(
+                                        item.language.takeIf { it.isNotBlank() },
+                                        item.defaultBranch.takeIf { it.isNotBlank() }
+                                    ).joinToString(" · ")
+                                },
+                                supportText = if (item.isPrivate) "Privat" else "Publik",
+                                leading = {
+                                    Icon(
+                                        imageVector = if (item.fullName == current.fullName) {
+                                            Icons.Rounded.Check
+                                        } else {
+                                            Icons.Rounded.Folder
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                onClick = { chooseRepo(item) }
+                            )
+                        }
+                    }
+                }
+            } else if (isReposLoading) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    repeat(3) { SkeletonRow() }
+                }
+            }
+        } else {
+            AppButton(
+                text = "Kembali pilih repo",
+                onClick = {
+                    selectedRepo = null
+                    viewModel.clearPickerError()
+                },
+                style = AppButtonStyle.Text,
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                feedback = FeedbackKind.None
+            )
+            Text(
+                text = "Hanya workflow aktif yang bisa dijalankan manual yang akan diterima. " +
+                    "Branch yang dipakai: ${repo.defaultBranch.ifBlank { "main" }}.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            when {
+                isWorkflowsLoading -> Column(
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                ) {
+                    repeat(3) { SkeletonRow() }
+                }
+
+                pickerWorkflows.isEmpty() -> ExpressiveEmptyState(
+                    title = "Tidak ada workflow aktif",
+                    message = "Repo ini belum punya workflow Actions aktif.",
+                    polygon = AppPolygons.idle,
+                    icon = Icons.Rounded.CloudOff
+                )
+
+                else -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 340.dp)
+                ) {
+                    items(pickerWorkflows, key = { it.id }) { workflow ->
+                        val isCurrent = repo.fullName == current.fullName &&
+                            workflow.fileName == current.workflowFile
+                        AppListRow(
+                            title = workflow.name,
+                            subtitle = workflow.fileName,
+                            supportText = if (isCurrent) "Sedang aktif" else null,
+                            leading = {
+                                Icon(
+                                    imageVector = if (isCurrent) {
+                                        Icons.Rounded.Check
+                                    } else {
+                                        Icons.Rounded.Bolt
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            onClick = {
+                                if (!isApplying) viewModel.applyTarget(token, repo, workflow)
+                            }
+                        )
+                    }
+                }
+            }
+            if (isApplying) {
+                Text(
+                    text = "Memvalidasi workflow…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

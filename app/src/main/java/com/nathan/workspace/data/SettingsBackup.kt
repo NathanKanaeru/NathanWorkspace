@@ -5,6 +5,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
+import com.nathan.workspace.api.WorkflowInputInfo
 import java.io.File
 
 /**
@@ -22,6 +23,7 @@ object SettingsBackup {
     private val gson = Gson()
     private val bookmarkListType = object : TypeToken<List<WebBookmark>>() {}.type
     private val historyListType = object : TypeToken<List<DownloadHistoryEntry>>() {}.type
+    private val workflowInputListType = object : TypeToken<List<WorkflowInputInfo>>() {}.type
 
     /** Menulis cadangan ke cache lalu mengembalikan file-nya (null bila gagal). */
     fun export(context: Context): File? {
@@ -41,6 +43,18 @@ object SettingsBackup {
                     }
                 )
                 addProperty("repo_target", RepoPreferences.target.fullName)
+                add(
+                    "workflow_target",
+                    JsonObject().apply {
+                        val target = WorkflowPreferences.target
+                        addProperty("owner", target.owner)
+                        addProperty("repo", target.repo)
+                        addProperty("workflow_file", target.workflowFile)
+                        addProperty("workflow_name", target.workflowName)
+                        addProperty("ref", target.ref)
+                        add("inputs", gson.toJsonTree(target.inputs, workflowInputListType))
+                    }
+                )
                 add("bookmarks", gson.toJsonTree(WebBookmarks.bookmarks, bookmarkListType))
                 add("download_history", gson.toJsonTree(DownloadHistory.entries.value, historyListType))
             }
@@ -78,6 +92,30 @@ object SettingsBackup {
         root.stringOrNull("repo_target")?.let { RepoTarget.parse(it) }?.let {
             RepoPreferences.select(it)
             applied++
+        }
+        root.objOrNull("workflow_target")?.let { obj ->
+            val owner = obj.stringOrNull("owner").orEmpty()
+            val repo = obj.stringOrNull("repo").orEmpty()
+            val workflowFile = obj.stringOrNull("workflow_file").orEmpty()
+            if (owner.isNotBlank() && repo.isNotBlank() && workflowFile.isNotBlank()) {
+                val inputs = obj.arrayOrNull("inputs")?.let { array ->
+                    runCatching {
+                        gson.fromJson<List<WorkflowInputInfo>>(array, workflowInputListType)
+                    }.getOrNull()
+                } ?: emptyList()
+                WorkflowPreferences.select(
+                    WorkflowTarget(
+                        owner = owner,
+                        repo = repo,
+                        workflowFile = workflowFile,
+                        workflowName = obj.stringOrNull("workflow_name").orEmpty()
+                            .ifBlank { workflowFile },
+                        ref = obj.stringOrNull("ref").orEmpty().ifBlank { "main" },
+                        inputs = inputs
+                    )
+                )
+                applied++
+            }
         }
         root.arrayOrNull("bookmarks")?.let { array ->
             runCatching {

@@ -5,5 +5,6 @@
 -keepattributes Signature,InnerClasses,EnclosingMethod
 -keep class com.nathan.workspace.data.WebBookmark { *; }
 -keep class com.nathan.workspace.data.DownloadHistoryEntry { *; }
+-keep class com.nathan.workspace.api.WorkflowInputInfo { *; }
 -keep class com.google.gson.reflect.TypeToken { *; }
 -keep class * extends com.google.gson.reflect.TypeToken

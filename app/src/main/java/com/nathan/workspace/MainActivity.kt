@@ -9,6 +9,7 @@ import com.nathan.workspace.core.RunNotifier
 import com.nathan.workspace.data.AppSettings
 import com.nathan.workspace.data.WebViewSettings
 import com.nathan.workspace.data.RepoPreferences
+import com.nathan.workspace.data.WorkflowPreferences
 import com.nathan.workspace.data.WebBookmarks
 import com.nathan.workspace.ui.MainScreen
 import com.nathan.workspace.ui.theme.NathanWorkspaceTheme
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         AppSettings.init(this)
         RepoPreferences.init(this)
+        WorkflowPreferences.init(this)
         WebBookmarks.init(this)
         WebViewSettings.init(this)
         Feedback.init(this)

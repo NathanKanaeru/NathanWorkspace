@@ -67,7 +67,7 @@ object GitHubApi {
         .url(url)
         .header("Authorization", "Bearer $token")
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "NathanWorkspace-Android/4.3")
+        .header("User-Agent", "NathanWorkspace-Android/4.4")
 
     private fun parseJson(body: String): Result<JsonObject> {
         return try {
@@ -264,17 +264,28 @@ object GitHubApi {
 
     // ---------------------------------------------------------------- workflow
 
+    /**
+     * Menjalankan workflow terpilih pada [ref] dengan [inputs] sesuai konteks repo.
+     * Body dibangun dengan Gson JsonObject supaya nilai input apa pun ter-escape aman.
+     */
     suspend fun triggerWorkflow(
         token: String,
-        code: String,
         owner: String = OWNER,
         repo: String = REPO,
-        workflow: String = WORKFLOW
+        workflow: String = WORKFLOW,
+        ref: String = "main",
+        inputs: Map<String, String> = emptyMap()
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val escapedCode = code.replace("\\", "\\\\").replace("\"", "\\\"")
-            val body = """{"ref":"main","inputs":{"student_code":"$escapedCode"}}"""
-                .toRequestBody(jsonMediaType)
+            val payload = JsonObject().apply {
+                addProperty("ref", ref.ifBlank { "main" })
+                if (inputs.isNotEmpty()) {
+                    add("inputs", JsonObject().apply {
+                        inputs.forEach { (name, value) -> addProperty(name, value) }
+                    })
+                }
+            }
+            val body = payload.toString().toRequestBody(jsonMediaType)
             val response = authRequest(
                 "$API_BASE/repos/$owner/$repo/actions/workflows/$workflow/dispatches",
                 token
@@ -282,11 +293,176 @@ object GitHubApi {
             if (response.isSuccessful) {
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(httpMessage(response.code, "Menjalankan workflow")))
+                val detail = response.body?.string().orEmpty()
+                val message = try {
+                    JsonParser.parseString(detail).asJsonObject.get("message").safeString()
+                } catch (_: Exception) {
+                    ""
+                }
+                Result.failure(
+                    Exception(
+                        if (message.isNotBlank()) {
+                            "Menjalankan workflow ditolak GitHub: $message"
+                        } else {
+                            httpMessage(response.code, "Menjalankan workflow")
+                        }
+                    )
+                )
             }
         } catch (e: Exception) {
             Result.failure(Exception("Gagal menjalankan workflow: ${e.message}"))
         }
+    }
+
+    /** Daftar workflow Actions pada satu repo — untuk pemilih repo workflow. */
+    suspend fun listWorkflows(
+        token: String,
+        owner: String,
+        repo: String
+    ): Result<List<WorkflowInfo>> = withContext(Dispatchers.IO) {
+        try {
+            val url = "$API_BASE/repos/$owner/$repo/actions/workflows?per_page=100"
+            val response = authRequest(url, token).build().let { client.newCall(it).execute() }
+            val body = response.body?.string()
+            if (!response.isSuccessful || body.isNullOrBlank()) {
+                return@withContext Result.failure(
+                    Exception(httpMessage(response.code, "Workflow $owner/$repo"))
+                )
+            }
+            val json = parseJson(body).getOrElse { return@withContext Result.failure(it) }
+            val arr = json.getAsJsonArray("workflows")
+                ?: return@withContext Result.failure(Exception("Tidak ada field workflows"))
+            Result.success(
+                arr.map { it.asJsonObject }.map { obj ->
+                    val path = obj.get("path").safeString()
+                    WorkflowInfo(
+                        id = obj.get("id").safeLong(),
+                        name = obj.get("name").safeString().ifBlank { path.substringAfterLast('/') },
+                        path = path,
+                        fileName = path.substringAfterLast('/'),
+                        state = obj.get("state").safeString(),
+                        htmlUrl = obj.get("html_url").safeString()
+                    )
+                }.sortedBy { it.name.lowercase() }
+            )
+        } catch (e: Exception) {
+            Result.failure(Exception("Gagal memuat workflow: ${e.message}"))
+        }
+    }
+
+    /**
+     * Membaca file workflow dan menentukan apakah ia bisa dijalankan manual
+     * (`workflow_dispatch`) beserta inputnya. Dipakai sebelum target diganti,
+     * supaya repo/workflow yang tidak cocok tidak pernah menjadi target aktif.
+     */
+    suspend fun getWorkflowDispatch(
+        token: String,
+        owner: String,
+        repo: String,
+        workflowPath: String
+    ): Result<WorkflowDispatchInfo> = withContext(Dispatchers.IO) {
+        try {
+            val url = "$API_BASE/repos/$owner/$repo/contents/$workflowPath"
+            val response = authRequest(url, token).build().let { client.newCall(it).execute() }
+            val body = response.body?.string()
+            if (!response.isSuccessful || body.isNullOrBlank()) {
+                return@withContext Result.failure(
+                    Exception(httpMessage(response.code, "File workflow $workflowPath"))
+                )
+            }
+            val json = parseJson(body).getOrElse { return@withContext Result.failure(it) }
+            val encoded = json.get("content").safeString().replace("\n", "")
+            val yaml = try {
+                String(java.util.Base64.getMimeDecoder().decode(encoded), Charsets.UTF_8)
+            } catch (_: Exception) {
+                return@withContext Result.failure(Exception("File workflow tidak bisa dibaca"))
+            }
+            Result.success(parseWorkflowDispatch(yaml))
+        } catch (e: Exception) {
+            Result.failure(Exception("Gagal membaca workflow: ${e.message}"))
+        }
+    }
+
+    /**
+     * Parser YAML seperlunya untuk blok `on.workflow_dispatch.inputs`.
+     * Hanya membaca nama input + description/required/default/type; struktur
+     * lain di file workflow tidak disentuh.
+     */
+    private fun parseWorkflowDispatch(yaml: String): WorkflowDispatchInfo {
+        val lines = yaml.lines()
+        var dispatchIndent: Int? = null
+        var inputsIndent: Int? = null
+        var currentName: String? = null
+        var currentIndent = Int.MAX_VALUE
+        val found = linkedMapOf<String, MutableMap<String, String>>()
+
+        fun indentOf(line: String): Int = line.takeWhile { it == ' ' }.length
+        fun unquote(value: String): String =
+            value.trim().removeSurrounding("\"").removeSurrounding("'")
+
+        for (raw in lines) {
+            if (raw.isBlank() || raw.trimStart().startsWith("#")) continue
+            val indent = indentOf(raw)
+            val content = raw.trim()
+
+            if (dispatchIndent == null) {
+                if (content == "workflow_dispatch:" || content.startsWith("workflow_dispatch:")) {
+                    dispatchIndent = indent
+                    // Bentuk ringkas: on: [workflow_dispatch] / workflow_dispatch: (tanpa input)
+                    if (content.removePrefix("workflow_dispatch:").trim().isNotEmpty()) {
+                        return WorkflowDispatchInfo(isDispatchable = true, inputs = emptyList())
+                    }
+                } else if (content.contains("workflow_dispatch") &&
+                    (content.startsWith("on:") || content.startsWith("on :"))
+                ) {
+                    return WorkflowDispatchInfo(isDispatchable = true, inputs = emptyList())
+                }
+                continue
+            }
+
+            val base = dispatchIndent
+            if (indent <= base) break
+
+            if (inputsIndent == null) {
+                if (content == "inputs:") inputsIndent = indent
+                continue
+            }
+
+            val inputsBase = inputsIndent
+            if (indent <= inputsBase) break
+
+            val key = content.substringBefore(':').trim()
+            val value = content.substringAfter(':', "").trim()
+            if (currentName == null || indent <= currentIndent) {
+                if (key.isNotBlank() && value.isEmpty()) {
+                    currentName = key
+                    currentIndent = indent
+                    found.getOrPut(key) { mutableMapOf() }
+                }
+            } else {
+                currentName?.let { name ->
+                    if (key in setOf("description", "required", "default", "type")) {
+                        found.getOrPut(name) { mutableMapOf() }[key] = unquote(value)
+                    }
+                }
+            }
+        }
+
+        if (dispatchIndent == null) {
+            return WorkflowDispatchInfo(isDispatchable = false, inputs = emptyList())
+        }
+        return WorkflowDispatchInfo(
+            isDispatchable = true,
+            inputs = found.map { (name, attrs) ->
+                WorkflowInputInfo(
+                    name = name,
+                    description = attrs["description"].orEmpty(),
+                    required = attrs["required"]?.equals("true", ignoreCase = true) == true,
+                    defaultValue = attrs["default"].orEmpty(),
+                    type = attrs["type"].orEmpty().ifBlank { "string" }
+                )
+            }
+        )
     }
 
     suspend fun getLatestRun(
@@ -546,6 +722,28 @@ data class UserInfo(
     val bio: String = "",
     val htmlUrl: String = "",
     val createdAt: String = ""
+)
+
+data class WorkflowInfo(
+    val id: Long,
+    val name: String,
+    val path: String,
+    val fileName: String,
+    val state: String = "",
+    val htmlUrl: String = ""
+)
+
+data class WorkflowInputInfo(
+    val name: String = "",
+    val description: String = "",
+    val required: Boolean = false,
+    val defaultValue: String = "",
+    val type: String = "string"
+)
+
+data class WorkflowDispatchInfo(
+    val isDispatchable: Boolean,
+    val inputs: List<WorkflowInputInfo> = emptyList()
 )
 
 data class WorkflowRunInfo(

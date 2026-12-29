@@ -4,9 +4,14 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.nathan.workspace.api.GitHubApi
 import com.nathan.workspace.api.JobInfo
+import com.nathan.workspace.api.RepoInfo
+import com.nathan.workspace.api.WorkflowInfo
 import com.nathan.workspace.api.WorkflowRunInfo
 import com.nathan.workspace.core.RunNotifier
 import com.nathan.workspace.data.AppSettings
+import com.nathan.workspace.data.RepoTarget
+import com.nathan.workspace.data.WorkflowPreferences
+import com.nathan.workspace.data.WorkflowTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,6 +57,30 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
 
     private val _completedEvent = MutableStateFlow<RunCompletionEvent?>(null)
     val completedEvent: StateFlow<RunCompletionEvent?> = _completedEvent.asStateFlow()
+
+    /** Daftar repo yang bisa diakses token — untuk pemilih repo workflow. */
+    private val _userRepos = MutableStateFlow<List<RepoInfo>>(emptyList())
+    val userRepos: StateFlow<List<RepoInfo>> = _userRepos.asStateFlow()
+
+    private val _isReposLoading = MutableStateFlow(false)
+    val isReposLoading: StateFlow<Boolean> = _isReposLoading.asStateFlow()
+
+    /** Workflow pada repo yang sedang dipilih di sheet pemilih. */
+    private val _pickerWorkflows = MutableStateFlow<List<WorkflowInfo>>(emptyList())
+    val pickerWorkflows: StateFlow<List<WorkflowInfo>> = _pickerWorkflows.asStateFlow()
+
+    private val _isWorkflowsLoading = MutableStateFlow(false)
+    val isWorkflowsLoading: StateFlow<Boolean> = _isWorkflowsLoading.asStateFlow()
+
+    private val _isApplyingTarget = MutableStateFlow(false)
+    val isApplyingTarget: StateFlow<Boolean> = _isApplyingTarget.asStateFlow()
+
+    private val _pickerError = MutableStateFlow<String?>(null)
+    val pickerError: StateFlow<String?> = _pickerError.asStateFlow()
+
+    /** Berubah setiap target berhasil diganti — pemicu menutup sheet pemilih. */
+    private val _targetEvent = MutableStateFlow<WorkflowTarget?>(null)
+    val targetEvent: StateFlow<WorkflowTarget?> = _targetEvent.asStateFlow()
 
     /** Job per run — dimuat on-demand dari JobsSheet, bukan dari polling. */
     private val _jobs = MutableStateFlow<List<JobInfo>>(emptyList())
@@ -111,7 +140,14 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
     private suspend fun fetchRuns(token: String, background: Boolean) {
         if (!background) _isLoading.value = true
 
-        val result = GitHubApi.listRuns(token, perPage = 20)
+        val target = WorkflowPreferences.target
+        val result = GitHubApi.listRuns(
+            token,
+            perPage = 20,
+            owner = target.owner,
+            repo = target.repo,
+            workflow = target.workflowFile
+        )
         result.fold(
             onSuccess = { fetched ->
                 detectCompletions(fetched)
@@ -153,15 +189,27 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
         previouslyActive = fetched.filter { it.isActive }.map { it.id }.toSet()
     }
 
-    fun startRun(code: String, token: String) {
+    fun startRun(inputs: Map<String, String>, token: String) {
         if (token.isBlank()) {
             _triggerEvent.value = TriggerEvent.Failure("Token tidak tersedia. Silakan masuk ulang.")
             return
         }
-        if (code.isBlank()) return
+        val target = WorkflowPreferences.target
+        val missing = target.inputs.firstOrNull { it.required && inputs[it.name].isNullOrBlank() }
+        if (missing != null) {
+            _triggerEvent.value = TriggerEvent.Failure("Input ${missing.name} wajib diisi.")
+            return
+        }
         _isTriggering.value = true
         scope.launch {
-            val result = GitHubApi.triggerWorkflow(token, code)
+            val result = GitHubApi.triggerWorkflow(
+                token = token,
+                owner = target.owner,
+                repo = target.repo,
+                workflow = target.workflowFile,
+                ref = target.ref,
+                inputs = inputs.filterValues { it.isNotBlank() }
+            )
             result.fold(
                 onSuccess = {
                     _error.value = null
@@ -180,7 +228,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
 
     fun cancelRun(token: String, runId: Long) {
         scope.launch {
-            val result = GitHubApi.cancelRun(token, runId)
+            val result = GitHubApi.cancelRun(token, runId, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo)
             if (result.isSuccess) {
                 delay(1000)
                 fetchRuns(token, background = false)
@@ -192,7 +240,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
 
     fun deleteRun(token: String, runId: Long) {
         scope.launch {
-            val result = GitHubApi.deleteRun(token, runId)
+            val result = GitHubApi.deleteRun(token, runId, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo)
             if (result.isSuccess) {
                 _runs.value = _runs.value.filter { it.id != runId }
             } else {
@@ -209,7 +257,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
         }
         _isRerunning.value = true
         scope.launch {
-            val result = GitHubApi.rerunFailedJobs(token, runId)
+            val result = GitHubApi.rerunFailedJobs(token, runId, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo)
             result.fold(
                 onSuccess = {
                     _rerunEvent.value = RerunEvent.Success("Job yang gagal dijalankan ulang")
@@ -232,7 +280,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
         }
         _isRerunning.value = true
         scope.launch {
-            val result = GitHubApi.rerunRun(token, runId)
+            val result = GitHubApi.rerunRun(token, runId, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo)
             result.fold(
                 onSuccess = {
                     _rerunEvent.value = RerunEvent.Success("Run dijalankan ulang")
@@ -253,7 +301,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
 
     fun deleteRunLogs(token: String, runId: Long) {
         scope.launch {
-            val result = GitHubApi.deleteRunLogs(token, runId)
+            val result = GitHubApi.deleteRunLogs(token, runId, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo)
             if (result.isFailure) {
                 _error.value = result.exceptionOrNull()?.message ?: "Gagal menghapus log"
             } else {
@@ -275,7 +323,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
     }
 
     suspend fun fetchLogs(token: String, runId: Long): String {
-        val jobsResult = GitHubApi.getRunJobs(token, runId)
+        val jobsResult = GitHubApi.getRunJobs(token, runId, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo)
         val jobs = jobsResult.getOrNull() ?: return jobsResult.exceptionOrNull()?.message
             ?: "Log tidak bisa dimuat"
         return buildLogsString(jobs, token)
@@ -308,7 +356,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
             }
 
             if (job.status == "completed" || job.status == "in_progress") {
-                GitHubApi.getJobLogs(token, job.id).onSuccess { logText ->
+                GitHubApi.getJobLogs(token, job.id, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo).onSuccess { logText ->
                     if (logText.isNotBlank()) {
                         val truncated = logText.take(2000)
                         sb.appendLine("  --- Log ---")
@@ -332,7 +380,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
         _jobsLoading.value = true
         _jobsError.value = null
         scope.launch {
-            val result = GitHubApi.getRunJobs(token, runId)
+            val result = GitHubApi.getRunJobs(token, runId, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo)
             result.fold(
                 onSuccess = { fetched ->
                     _jobs.value = fetched
@@ -352,7 +400,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
         if (jobId in _jobLogs.value || jobId in _jobLogsLoading.value) return
         _jobLogsLoading.value = _jobLogsLoading.value + jobId
         scope.launch {
-            val result = GitHubApi.getJobLogs(token, jobId)
+            val result = GitHubApi.getJobLogs(token, jobId, WorkflowPreferences.target.owner, WorkflowPreferences.target.repo)
             result.fold(
                 onSuccess = { logText ->
                     _jobLogs.value = _jobLogs.value + (jobId to logText)
@@ -363,6 +411,153 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
             )
             _jobLogsLoading.value = _jobLogsLoading.value - jobId
         }
+    }
+
+    // ---------------------------------------------------------------- pemilih target
+
+    fun loadUserRepos(token: String) {
+        if (token.isBlank() || _userRepos.value.isNotEmpty() || _isReposLoading.value) return
+        _isReposLoading.value = true
+        _pickerError.value = null
+        scope.launch {
+            GitHubApi.listUserRepos(token).fold(
+                onSuccess = { _userRepos.value = it },
+                onFailure = { _pickerError.value = it.message ?: "Gagal memuat daftar repo" }
+            )
+            _isReposLoading.value = false
+        }
+    }
+
+    fun reloadUserRepos(token: String) {
+        _userRepos.value = emptyList()
+        loadUserRepos(token)
+    }
+
+    /** Memuat workflow pada [repo] untuk langkah kedua sheet pemilih. */
+    fun loadWorkflows(token: String, repo: RepoTarget) {
+        if (token.isBlank()) return
+        _pickerWorkflows.value = emptyList()
+        _isWorkflowsLoading.value = true
+        _pickerError.value = null
+        scope.launch {
+            GitHubApi.listWorkflows(token, repo.owner, repo.repo).fold(
+                onSuccess = { workflows ->
+                    _pickerWorkflows.value = workflows.filter { it.state == "active" }
+                    if (_pickerWorkflows.value.isEmpty()) {
+                        _pickerError.value = "Repo ${repo.fullName} tidak punya workflow aktif."
+                    }
+                },
+                onFailure = { _pickerError.value = it.message ?: "Gagal memuat workflow" }
+            )
+            _isWorkflowsLoading.value = false
+        }
+    }
+
+    /**
+     * Memvalidasi repo manual lalu memuat workflow-nya.
+     * [onRepoReady] dipanggil dengan info repo (termasuk default branch) bila valid.
+     */
+    fun loadWorkflowsForManualRepo(
+        token: String,
+        repo: RepoTarget,
+        onRepoReady: (RepoInfo) -> Unit
+    ) {
+        if (token.isBlank()) return
+        _isWorkflowsLoading.value = true
+        _pickerError.value = null
+        scope.launch {
+            GitHubApi.getRepo(token, repo.owner, repo.repo).fold(
+                onSuccess = { info ->
+                    onRepoReady(info)
+                    loadWorkflows(token, repo)
+                },
+                onFailure = {
+                    _pickerError.value = it.message ?: "Repo ${repo.fullName} tidak ditemukan"
+                    _isWorkflowsLoading.value = false
+                }
+            )
+        }
+    }
+
+    /**
+     * Menjadikan [workflow] pada [repo] target aktif setelah terbukti bisa
+     * dijalankan manual. Target lama tidak berubah bila validasi gagal.
+     */
+    fun applyTarget(token: String, repo: RepoInfo, workflow: WorkflowInfo) {
+        if (token.isBlank() || _isApplyingTarget.value) return
+        _isApplyingTarget.value = true
+        _pickerError.value = null
+        scope.launch {
+            val dispatch = GitHubApi.getWorkflowDispatch(token, repo.owner, repo.name, workflow.path)
+            dispatch.fold(
+                onSuccess = { info ->
+                    if (!info.isDispatchable) {
+                        _pickerError.value =
+                            "Workflow ${workflow.fileName} tidak bisa dijalankan manual " +
+                                "(tidak ada workflow_dispatch)."
+                    } else {
+                        val next = WorkflowTarget(
+                            owner = repo.owner,
+                            repo = repo.name,
+                            workflowFile = workflow.fileName,
+                            workflowName = workflow.name,
+                            ref = repo.defaultBranch.ifBlank { "main" },
+                            inputs = info.inputs
+                        )
+                        WorkflowPreferences.select(next)
+                        onTargetChanged(token)
+                        _targetEvent.value = next
+                    }
+                },
+                onFailure = { _pickerError.value = it.message ?: "Gagal membaca workflow" }
+            )
+            _isApplyingTarget.value = false
+        }
+    }
+
+    /** Memakai kembali target dari riwayat/bawaan, divalidasi ulang ke GitHub. */
+    fun applySavedTarget(token: String, saved: WorkflowTarget) {
+        if (token.isBlank() || _isApplyingTarget.value) return
+        _isApplyingTarget.value = true
+        _pickerError.value = null
+        scope.launch {
+            val repoInfo = GitHubApi.getRepo(token, saved.owner, saved.repo).getOrElse {
+                _pickerError.value = it.message ?: "Repo ${saved.fullName} tidak ditemukan"
+                _isApplyingTarget.value = false
+                return@launch
+            }
+            val workflow = GitHubApi.listWorkflows(token, saved.owner, saved.repo)
+                .getOrElse {
+                    _pickerError.value = it.message ?: "Gagal memuat workflow"
+                    _isApplyingTarget.value = false
+                    return@launch
+                }
+                .firstOrNull { it.fileName.equals(saved.workflowFile, ignoreCase = true) }
+            if (workflow == null) {
+                _pickerError.value = "Workflow ${saved.workflowFile} tidak ada di ${saved.fullName}."
+                _isApplyingTarget.value = false
+                return@launch
+            }
+            _isApplyingTarget.value = false
+            applyTarget(token, repoInfo, workflow)
+        }
+    }
+
+    fun consumeTargetEvent() {
+        _targetEvent.value = null
+    }
+
+    fun clearPickerError() {
+        _pickerError.value = null
+    }
+
+    /** Target berganti: buang run/job lama supaya tidak tercampur konteks repo lain. */
+    private fun onTargetChanged(token: String) {
+        _runs.value = emptyList()
+        _error.value = null
+        previouslyActive = emptySet()
+        clearJobs()
+        refreshRuns(token)
     }
 
     fun clearJobs() {

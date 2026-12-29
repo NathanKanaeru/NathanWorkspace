@@ -9,6 +9,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.nathan.workspace.core.Feedback
 import com.nathan.workspace.data.AppSettings
 import com.nathan.workspace.data.RepoPreferences
+import com.nathan.workspace.data.WorkflowPreferences
 import com.nathan.workspace.ui.login.LoginScreen
 import com.nathan.workspace.ui.theme.NathanWorkspaceTheme
 
@@ -20,6 +21,7 @@ class LoginActivity : ComponentActivity() {
         enableEdgeToEdge()
         AppSettings.init(this)
         RepoPreferences.init(this)
+        WorkflowPreferences.init(this)
         Feedback.init(this)
         setContent {
             NathanWorkspaceTheme {
