@@ -13,14 +13,14 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.nathan.workspace"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.nathan.workspace"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "3.0"
+        versionCode = 15
+        versionName = "4.2"
     }
 
     signingConfigs {

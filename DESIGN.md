@@ -1,7 +1,7 @@
 # NathanWorkspace
 
 ---
-version: 3.0
+version: 4.2
 name: NathanWorkspace
 description: A developer's terminal in your pocket — dark, precise, quietly expressive
 colors:
@@ -22,9 +22,9 @@ colors:
   onError: "#690005"
   errorContainer: "#93000a"
   onErrorContainer: "#ffdad6"
-  background: "#111318"
+  background: "#0e1013"
   onBackground: "#e1e2e9"
-  surface: "#111318"
+  surface: "#0e1013"
   onSurface: "#e1e2e9"
   surfaceVariant: "#43474e"
   onSurfaceVariant: "#c4c6cf"
@@ -47,10 +47,10 @@ colors:
   onTertiaryFixed: "#27142f"
   tertiaryFixedDim: "#dabde2"
   onTertiaryFixedVariant: "#553f5d"
-  surfaceDim: "#111318"
+  surfaceDim: "#0e1013"
   surfaceBright: "#37393e"
-  surfaceContainerLowest: "#0c0e13"
-  surfaceContainerLow: "#191c20"
+  surfaceContainerLowest: "#0b0d12"
+  surfaceContainerLow: "#101318"
   surfaceContainer: "#1d2024"
   surfaceContainerHigh: "#282a2f"
   surfaceContainerHighest: "#32353a"
@@ -305,17 +305,23 @@ NathanWorkspace is a control room, not a toy. It talks to GitHub Actions, watche
 
 Version 3.0 keeps the palette and the discipline, and adds the **expressive** layer of Material 3: motion that has weight, shapes that flex when they change state, and feedback you can feel. The difference between v2 and v3 is not color — it is behavior. A tab change bends and settles instead of cutting; a workflow that finishes green announces itself with a short arpeggio and a chip that morphs; a blocked navigation thuds once, low and quiet, instead of shouting in red.
 
+Version 4.0 is a consolidation release, not a redesign. The Expressive APIs are gone (downgrade to compileSdk 36: Compose BOM 2026.05.00 + material3 1.4.0, standard `MaterialTheme`), the dark palette is deepened toward OLED (`background`/`surface` `#0e1013`, `surfaceContainerLowest` `#0b0d12`, `surfaceContainerLow` `#101318`), and dark mode gains a true-black OLED variant — `background`/`surface` pure `#000000` with a near-black container scale — behind the "Hitam pekat (OLED)" switch in Profil → Tampilan. Light mode and the accent (`primary` `#a6c8ff`) are untouched.
+
+Version 4.1 is a polish round, not a redesign: the login screen is remade (bigger hero with accent ring, staggered entrance, paste/clear token, live format hint, specific 401/403/offline errors with retry, tappable scope chips, expandable "how to create a token" guide, stronger security line, compact landscape hero); workflow runs gain rerun (failed-jobs / full), open-in-GitHub and copy-link actions, and an active-run badge on the Workflow tab; repo search matches fullName only; every list uses skeletons instead of plain spinners, every empty/error state gets a proper illustration + retry. Dropped from 4.1 (Profile worker refused by safety policy, not retried): run-finished notifications, Profile usage stats, cache clearing, settings backup/restore, double-toggle-sound fix.
+
+Version 4.2 completes the dropped Profile scope and remakes the WebView: Profile gains run-finished system notifications (channel "run_selesai", POST_NOTIFICATIONS permission, toggle in Profil → Notifikasi), a triggered-runs counter in Ringkasan aktivitas, app-cache size + clearing (cacheDir only — `app_webview`/cookies untouched so the CRD session survives), settings backup/restore to JSON (the GitHub token is never written to the file), and the double-toggle-sound fix (Profile handlers no longer call `Feedback.toggle()` — the switch row already plays it once). The Web tab is rebuilt around a shortcut bar that dispatches real key events into the page (sticky Ctrl/Alt/Shift/Win, Esc/Tab/Enter/Space/Backspace/Delete/arrows/Home/End/PgUp/PgDn/F1–F12, Ctrl+Alt+Del, Alt+Tab), plus a desktop User-Agent mode, a fullscreen mode that hides the toolbar, bookmarks, shortcut bar and bottom navigation (floating X to exit), zoom in/out/reset, a load-error overlay with retry, and an SSL-error dialog that never proceeds. Session restore no longer overwrites the restored URL with the CRD home page.
+
 Two rules keep the expressiveness from becoming noise. First, every animation must communicate a state change that already exists in the data — nothing animates just to look alive. Second, every animation has a respectfully reduced twin: when the system asks for reduced motion, transitions resolve immediately to their final state and the app is still completely legible.
 
 ### Design decisions
 
-- **Dark first, light supported.** The primary scheme is dark (`background`, `#111318`); light mode mirrors the same roles with the paper scale documented in Colors.
+- **Dark first, light supported.** The primary scheme is dark (`background`, `#0e1013`); light mode mirrors the same roles with the paper scale documented in Colors.
 - **Typography is real now.** Inter ships with the app as a variable font (`wght` 100–900), so headings and labels keep the intended rhythm instead of inheriting whatever sans-serif the device defaults to. Log output uses a monospace companion so terminal text stays aligned.
 - **Sound is optional and tiny.** Eight synthesized effects, all under 20 KB, played on the sonification stream so the device's sound-effects volume (and silent mode) is respected. One switch turns the whole layer off.
 - **Depth is tonal.** No shadows inside the app layout — progression between `surfaceContainerLow` and `surfaceContainerHighest` does the work.
 
 - **Main color scheme:** Dark
-- **Design framework:** Material Design 3 (Expressive)
+- **Design framework:** Material Design 3
 - **Iconography:** Material Symbols, Rounded
 - **Image style:** Minimalist photography with clean compositions
 
@@ -327,7 +333,7 @@ The palette still orbits a single navy origin (`#1e3a5f`) expanded by the M3 ton
 - **Slate** (`secondary`, `#bdc7dc`) carries metadata — chips, captions, secondary buttons.
 - **Lavender** (`tertiary`, `#dabde2`) is reserved for rare highlights: beta markers, experimental switches, the "from token" repo source badge.
 - **Red** (`error`, `#ffb4ab`) means destructive or failed, and nothing else. Destructive confirmations always take it; so do blocked navigations.
-- **Surfaces** step through five tonal levels, from `surfaceContainerLowest` (`#0c0e13`) for the page behind everything, to `surfaceContainerHighest` (`#32353a`) for snackbars and the highest interactive layer. Cards land on `surfaceContainerLow` (`#191c20`); sheets and dialogs rise to `surfaceContainerHigh` (`#282a2f`).
+- **Surfaces** step through five tonal levels, from `surfaceContainerLowest` (`#0b0d12`) for the page behind everything, to `surfaceContainerHighest` (`#32353a`) for snackbars and the highest interactive layer. Cards land on `surfaceContainerLow` (`#101318`); sheets and dialogs rise to `surfaceContainerHigh` (`#282a2f`).
 - **Status colors** are their own small vocabulary — queued blue (`#a6c8ff`), running mint (`#70d6b0`), success green (`#52c77a`), cancelled amber (`#f5c542`), failure coral (`#ff8a80`). They are fixed across both schemes so a run's meaning never shifts with the theme, and every chip pairs them with a dark neutral foreground for contrast.
 
 In light mode the roles invert onto a paper scale anchored at `#f9f9ff`. The interactive accent deepens to `#3d5f90` so it stays legible against white, and the status colors keep their hues.

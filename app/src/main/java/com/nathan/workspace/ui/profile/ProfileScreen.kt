@@ -1,8 +1,13 @@
 package com.nathan.workspace.ui.profile
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,16 +29,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -60,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.nathan.workspace.BuildConfig
 import com.nathan.workspace.LoginActivity
 import com.nathan.workspace.R
@@ -70,6 +81,7 @@ import com.nathan.workspace.core.rememberRemoteAvatar
 import com.nathan.workspace.data.AppSettings
 import com.nathan.workspace.data.AppThemeMode
 import com.nathan.workspace.data.RepoPreferences
+import com.nathan.workspace.data.SettingsBackup
 import com.nathan.workspace.ui.components.AppButton
 import com.nathan.workspace.ui.components.AppButtonStyle
 import com.nathan.workspace.ui.components.AppConfirmSheet
@@ -134,6 +146,47 @@ fun ProfileScreen(
     var showLicenses by remember { mutableStateOf(false) }
     var showLogout by remember { mutableStateOf(false) }
     var showClearDownloads by remember { mutableStateOf(false) }
+    var showClearCache by remember { mutableStateOf(false) }
+
+    val cacheBytes = remember(storageRefresh) { cacheSizeBytes(context) }
+
+    var notifPermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notifPermissionGranted = granted
+        scope.launch {
+            snackbarHostState.showAppSnackbar(
+                message = if (granted) "Notifikasi diizinkan" else "Izin notifikasi ditolak — notifikasi run tidak akan muncul",
+                tone = if (granted) AppSnackbarTone.Success else AppSnackbarTone.Neutral
+            )
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
+            }.getOrNull()
+            val message = if (text.isNullOrBlank()) {
+                "File cadangan tidak bisa dibaca"
+            } else {
+                SettingsBackup.restore(context, text)
+            }
+            snackbarHostState.showAppSnackbar(
+                message = message,
+                tone = if (message.startsWith("Pengaturan dipulihkan")) AppSnackbarTone.Success else AppSnackbarTone.Neutral
+            )
+        }
+    }
 
     val successCount = runs.count { it.conclusion == "success" }
     val failureCount = runs.count {
@@ -277,6 +330,11 @@ fun ProfileScreen(
                         leading = { RowLeading(Icons.Rounded.Bolt, AppStatus.running) }
                     )
                     AppKeyValueRow(
+                        label = "Run dipicu",
+                        value = AppSettings.triggeredRunsTotal.toString(),
+                        leading = { RowLeading(Icons.Rounded.PlayArrow, MaterialTheme.colorScheme.primary) }
+                    )
+                    AppKeyValueRow(
                         label = "Run sukses",
                         value = successCount.toString(),
                         leading = { RowLeading(Icons.Rounded.CheckCircle, AppStatus.success) },
@@ -310,8 +368,17 @@ fun ProfileScreen(
                     ThemeSegmentedControl(
                         selected = AppSettings.themeMode,
                         onSelect = { mode ->
-                            Feedback.toggle(mode != AppThemeMode.System)
                             AppSettings.selectTheme(mode)
+                        }
+                    )
+                    VGap(AppSpacing.sm)
+                    AppSwitchRow(
+                        title = "Hitam pekat (OLED)",
+                        subtitle = "Hitam murni untuk layar OLED",
+                        checked = AppSettings.oledBlack,
+                        leading = { RowLeading(Icons.Rounded.Palette, MaterialTheme.colorScheme.primary) },
+                        onCheckedChange = { enabled ->
+                            AppSettings.updateOledBlack(enabled)
                         }
                     )
                     VGap(AppSpacing.sm)
@@ -336,7 +403,6 @@ fun ProfileScreen(
                         leading = { RowLeading(Icons.Rounded.VolumeUp, MaterialTheme.colorScheme.primary) },
                         onCheckedChange = { enabled ->
                             AppSettings.setSound(enabled)
-                            Feedback.toggle(enabled)
                         }
                     )
                     AppSwitchRow(
@@ -346,7 +412,6 @@ fun ProfileScreen(
                         leading = { RowLeading(Icons.Rounded.Vibration, MaterialTheme.colorScheme.primary) },
                         onCheckedChange = { enabled ->
                             AppSettings.setHaptics(enabled)
-                            Feedback.toggle(enabled)
                         }
                     )
                     AppListRow(
@@ -370,8 +435,45 @@ fun ProfileScreen(
                         leading = { RowLeading(Icons.Rounded.WbSunny, MaterialTheme.colorScheme.primary) },
                         onCheckedChange = { enabled ->
                             AppSettings.updateKeepScreenOn(enabled)
-                            Feedback.toggle(enabled)
                         }
+                    )
+                }
+            }
+
+            item {
+                AppSectionCard(
+                    title = "Notifikasi",
+                    subtitle = "Beri tahu saat workflow selesai"
+                ) {
+                    AppSwitchRow(
+                        title = "Beri tahu saat run selesai",
+                        subtitle = "Notifikasi sekali saat run yang dipantau selesai",
+                        checked = AppSettings.notifyRunFinished,
+                        leading = { RowLeading(Icons.Rounded.Notifications, MaterialTheme.colorScheme.primary) },
+                        onCheckedChange = { enabled ->
+                            AppSettings.updateNotifyRunFinished(enabled)
+                        }
+                    )
+                    if (!notifPermissionGranted) {
+                        VGap(AppSpacing.sm)
+                        AppListRow(
+                            title = "Izinkan notifikasi sistem",
+                            subtitle = "Android 13 ke atas butuh izin notifikasi",
+                            leading = { RowLeading(Icons.Rounded.Notifications, AppStatus.failure) },
+                            trailing = { RowChevron() },
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        )
+                    }
+                    VGap(AppSpacing.sm)
+                    Text(
+                        text = "Notifikasi muncul sekali saat run selesai, walau aplikasi sedang di latar. " +
+                            "Mengetuknya membuka aplikasi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -390,6 +492,11 @@ fun ProfileScreen(
                         label = "Jumlah file",
                         value = "${storage.first} file",
                         leading = { RowLeading(Icons.Rounded.Download, MaterialTheme.colorScheme.primary) }
+                    )
+                    AppKeyValueRow(
+                        label = "Cache aplikasi",
+                        value = Format.bytes(cacheBytes),
+                        leading = { RowLeading(Icons.Rounded.Cached, MaterialTheme.colorScheme.primary) }
                     )
                     VGap(AppSpacing.sm)
                     Row(
@@ -417,6 +524,22 @@ fun ProfileScreen(
                             feedback = FeedbackKind.None
                         )
                     }
+                    VGap(AppSpacing.sm)
+                    AppButton(
+                        text = "Bersihkan cache",
+                        onClick = { showClearCache = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        style = AppButtonStyle.Outlined,
+                        icon = Icons.Rounded.Cached,
+                        enabled = cacheBytes > 0,
+                        feedback = FeedbackKind.None
+                    )
+                    Text(
+                        text = "Cache berisi gambar avatar dan data sementara WebView. " +
+                            "Sesi login dan data unduhan tidak ikut terhapus.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -434,6 +557,45 @@ fun ProfileScreen(
                     Text(
                         text = "Ganti repo dari tombol di tab Repo, atau ketik manual / pilih dari " +
                             "daftar repo yang bisa diakses token.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            item {
+                AppSectionCard(
+                    title = "Cadangan",
+                    subtitle = "Simpan dan pulihkan pengaturan"
+                ) {
+                    AppListRow(
+                        title = "Cadangkan pengaturan",
+                        subtitle = "Tema, repo, bookmark, dan riwayat ke file JSON",
+                        leading = { RowLeading(Icons.Rounded.Backup, MaterialTheme.colorScheme.primary) },
+                        trailing = { RowChevron() },
+                        onClick = {
+                            val file = SettingsBackup.export(context)
+                            if (file != null) {
+                                AppIntents.shareFile(context, file, "application/json")
+                            } else {
+                                scope.launch {
+                                    snackbarHostState.showAppSnackbar(
+                                        message = "Gagal membuat file cadangan",
+                                        tone = AppSnackbarTone.Neutral
+                                    )
+                                }
+                            }
+                        }
+                    )
+                    AppListRow(
+                        title = "Pulihkan pengaturan",
+                        subtitle = "Pilih file cadangan (.json) dari perangkat",
+                        leading = { RowLeading(Icons.Rounded.Restore, MaterialTheme.colorScheme.primary) },
+                        trailing = { RowChevron() },
+                        onClick = { importBackupLauncher.launch("application/json") }
+                    )
+                    Text(
+                        text = "Token GitHub tidak pernah masuk ke file cadangan.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -504,6 +666,29 @@ fun ProfileScreen(
                 }
             },
             onDismiss = { showClearDownloads = false }
+        )
+    }
+
+    if (showClearCache) {
+        AppConfirmSheet(
+            title = "Bersihkan cache?",
+            message = "Cache aplikasi (${Format.bytes(cacheBytes)}) akan dihapus. " +
+                "Sesi login, unduhan, dan pengaturan tidak ikut terhapus.",
+            confirmLabel = "Bersihkan",
+            destructive = true,
+            leadingIcon = Icons.Rounded.Cached,
+            onConfirm = {
+                val removed = clearAppCache(context)
+                storageRefresh++
+                showClearCache = false
+                scope.launch {
+                    snackbarHostState.showAppSnackbar(
+                        message = if (removed == 0) "Tidak ada cache yang dihapus" else "$removed file cache dihapus",
+                        tone = AppSnackbarTone.Success
+                    )
+                }
+            },
+            onDismiss = { showClearCache = false }
         )
     }
 
@@ -616,11 +801,44 @@ private fun Context.logout() {
     (this as? Activity)?.finishAffinity()
 }
 
+/** Total ukuran file di cacheDir (avatar, cache WebView, dan data sementara lain). */
+private fun cacheSizeBytes(context: Context): Long {
+    val cacheDir = context.cacheDir ?: return 0L
+    return runCatching {
+        cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }.getOrDefault(0L)
+}
+
+/**
+ * Menghapus isi cacheDir (kecuali data sesi WebView) dan mengembalikan jumlah file
+ * yang berhasil dihapus. Cookie dan DOM storage WebView tinggal di folder
+ * `app_webview` yang terpisah — sengaja tidak disentuh supaya sesi CRD tetap masuk.
+ */
+private fun clearAppCache(context: Context): Int {
+    val cacheDir = context.cacheDir ?: return 0
+    var removed = 0
+    cacheDir.listFiles()?.forEach { child ->
+        if (child.name == "app_webview") return@forEach
+        removed += deleteRecursivelyCounted(child)
+    }
+    return removed
+}
+
+private fun deleteRecursivelyCounted(file: java.io.File): Int {
+    if (file.isDirectory) {
+        var count = 0
+        file.listFiles()?.forEach { count += deleteRecursivelyCounted(it) }
+        runCatching { file.delete() }
+        return count
+    }
+    return if (runCatching { file.delete() }.getOrDefault(false)) 1 else 0
+}
+
 private val LICENSES_TEXT = """
 Nathan Workspace memakai komponen open source berikut:
 
 AndroidX & Jetpack Compose (Apache 2.0)
-Material 3 Expressive (Apache 2.0)
+Material 3 (Apache 2.0)
 OkHttp (Apache 2.0)
 Gson (Apache 2.0)
 

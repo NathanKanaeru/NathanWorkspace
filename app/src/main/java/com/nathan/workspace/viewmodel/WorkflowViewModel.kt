@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import com.nathan.workspace.api.GitHubApi
 import com.nathan.workspace.api.JobInfo
 import com.nathan.workspace.api.WorkflowRunInfo
+import com.nathan.workspace.core.RunNotifier
+import com.nathan.workspace.data.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,6 +38,12 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
     private val _isTriggering = MutableStateFlow(false)
     val isTriggering: StateFlow<Boolean> = _isTriggering.asStateFlow()
 
+    private val _isRerunning = MutableStateFlow(false)
+    val isRerunning: StateFlow<Boolean> = _isRerunning.asStateFlow()
+
+    private val _rerunEvent = MutableStateFlow<RerunEvent?>(null)
+    val rerunEvent: StateFlow<RerunEvent?> = _rerunEvent.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -44,6 +52,26 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
 
     private val _completedEvent = MutableStateFlow<RunCompletionEvent?>(null)
     val completedEvent: StateFlow<RunCompletionEvent?> = _completedEvent.asStateFlow()
+
+    /** Job per run — dimuat on-demand dari JobsSheet, bukan dari polling. */
+    private val _jobs = MutableStateFlow<List<JobInfo>>(emptyList())
+    val jobs: StateFlow<List<JobInfo>> = _jobs.asStateFlow()
+
+    private val _jobsLoading = MutableStateFlow(false)
+    val jobsLoading: StateFlow<Boolean> = _jobsLoading.asStateFlow()
+
+    private val _jobsError = MutableStateFlow<String?>(null)
+    val jobsError: StateFlow<String?> = _jobsError.asStateFlow()
+
+    /** Log per job id — hanya job yang dibuka yang dimuat. */
+    private val _jobLogs = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val jobLogs: StateFlow<Map<Long, String>> = _jobLogs.asStateFlow()
+
+    /** Id job yang log-nya sedang dimuat. */
+    private val _jobLogsLoading = MutableStateFlow<Set<Long>>(emptySet())
+    val jobLogsLoading: StateFlow<Set<Long>> = _jobLogsLoading.asStateFlow()
+
+    private var jobsRunId: Long? = null
 
     private var pollingJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -104,12 +132,22 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
                 run.id in previouslyActive && run.status == "completed"
             }
             if (finished != null) {
+                val success = finished.conclusion == "success"
                 _completedEvent.value = RunCompletionEvent(
                     runId = finished.id,
                     runNumber = finished.runNumber,
-                    success = finished.conclusion == "success",
+                    success = success,
                     conclusion = finished.conclusion
                 )
+                // Notifikasi sistem sekali per run — hanya bila sakelarnya menyala.
+                if (AppSettings.notifyRunFinished) {
+                    RunNotifier.notifyRunFinished(
+                        getApplication(),
+                        finished.runNumber,
+                        success,
+                        finished.conclusion
+                    )
+                }
             }
         }
         previouslyActive = fetched.filter { it.isActive }.map { it.id }.toSet()
@@ -128,6 +166,7 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
                 onSuccess = {
                     _error.value = null
                     _triggerEvent.value = TriggerEvent.Success
+                    AppSettings.recordTriggeredRun()
                     delay(2000)
                     fetchRuns(token, background = true)
                 },
@@ -160,6 +199,56 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
                 _error.value = result.exceptionOrNull()?.message ?: "Gagal menghapus run"
             }
         }
+    }
+
+    /** Jalankan ulang hanya job yang gagal dari run yang sudah selesai. */
+    fun rerunFailedJobs(token: String, runId: Long) {
+        if (token.isBlank()) {
+            _rerunEvent.value = RerunEvent.Failure("Token tidak tersedia. Silakan masuk ulang.")
+            return
+        }
+        _isRerunning.value = true
+        scope.launch {
+            val result = GitHubApi.rerunFailedJobs(token, runId)
+            result.fold(
+                onSuccess = {
+                    _rerunEvent.value = RerunEvent.Success("Job yang gagal dijalankan ulang")
+                    delay(1000)
+                    fetchRuns(token, background = true)
+                },
+                onFailure = { e ->
+                    _rerunEvent.value = RerunEvent.Failure(e.message ?: "Gagal menjalankan ulang job yang gagal")
+                }
+            )
+            _isRerunning.value = false
+        }
+    }
+
+    /** Jalankan ulang seluruh run dari awal. */
+    fun rerunRun(token: String, runId: Long) {
+        if (token.isBlank()) {
+            _rerunEvent.value = RerunEvent.Failure("Token tidak tersedia. Silakan masuk ulang.")
+            return
+        }
+        _isRerunning.value = true
+        scope.launch {
+            val result = GitHubApi.rerunRun(token, runId)
+            result.fold(
+                onSuccess = {
+                    _rerunEvent.value = RerunEvent.Success("Run dijalankan ulang")
+                    delay(1000)
+                    fetchRuns(token, background = true)
+                },
+                onFailure = { e ->
+                    _rerunEvent.value = RerunEvent.Failure(e.message ?: "Gagal menjalankan ulang run")
+                }
+            )
+            _isRerunning.value = false
+        }
+    }
+
+    fun consumeRerunEvent() {
+        _rerunEvent.value = null
     }
 
     fun deleteRunLogs(token: String, runId: Long) {
@@ -236,6 +325,55 @@ class WorkflowViewModel(application: Application) : AndroidViewModel(application
         return sb.toString()
     }
 
+    fun loadJobs(token: String, runId: Long) {
+        if (token.isBlank()) return
+        if (jobsRunId == runId && _jobs.value.isNotEmpty() && !_jobsLoading.value) return
+        jobsRunId = runId
+        _jobsLoading.value = true
+        _jobsError.value = null
+        scope.launch {
+            val result = GitHubApi.getRunJobs(token, runId)
+            result.fold(
+                onSuccess = { fetched ->
+                    _jobs.value = fetched
+                    _jobsError.value = null
+                },
+                onFailure = { e ->
+                    _jobs.value = emptyList()
+                    _jobsError.value = e.message ?: "Gagal memuat job"
+                }
+            )
+            _jobsLoading.value = false
+        }
+    }
+
+    fun loadJobLogs(token: String, jobId: Long) {
+        if (token.isBlank()) return
+        if (jobId in _jobLogs.value || jobId in _jobLogsLoading.value) return
+        _jobLogsLoading.value = _jobLogsLoading.value + jobId
+        scope.launch {
+            val result = GitHubApi.getJobLogs(token, jobId)
+            result.fold(
+                onSuccess = { logText ->
+                    _jobLogs.value = _jobLogs.value + (jobId to logText)
+                },
+                onFailure = { e ->
+                    _jobLogs.value = _jobLogs.value + (jobId to "Gagal memuat log: ${e.message ?: "kesalahan tidak diketahui"}")
+                }
+            )
+            _jobLogsLoading.value = _jobLogsLoading.value - jobId
+        }
+    }
+
+    fun clearJobs() {
+        jobsRunId = null
+        _jobs.value = emptyList()
+        _jobsLoading.value = false
+        _jobsError.value = null
+        _jobLogs.value = emptyMap()
+        _jobLogsLoading.value = emptySet()
+    }
+
     override fun onCleared() {
         super.onCleared()
         stopPolling()
@@ -255,3 +393,9 @@ data class RunCompletionEvent(
     val success: Boolean,
     val conclusion: String?
 )
+
+/** Hasil rerun: sukses atau pesan gagal untuk snackbar. */
+sealed interface RerunEvent {
+    data class Success(val message: String) : RerunEvent
+    data class Failure(val message: String) : RerunEvent
+}

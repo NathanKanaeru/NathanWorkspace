@@ -11,10 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,32 +24,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nathan.workspace.ui.theme.AppPolygons
 import com.nathan.workspace.ui.theme.AppShapeTokens
 import com.nathan.workspace.ui.theme.AppSpacing
 import com.nathan.workspace.ui.theme.AppStatus
 import com.nathan.workspace.ui.theme.LocalReducedMotion
 
 /**
- * The expressive loading indicator: Material shapes morphing in sequence. It replaces
+ * The loading indicator: a standard circular spinner. It replaces
  * `CircularProgressIndicator` everywhere except inside buttons, where the pill needs a
  * 18dp spinner.
+ *
+ * (Dulu `LoadingIndicator` Material 3 Expressive dengan poligon yang bermorfosis —
+ * dihapus saat downgrade ke compileSdk 36, karena API itu hanya ada di material3 1.5.x
+ * yang menuntut compileSdk 37.)
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppLoadingIndicator(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary
 ) {
-    LoadingIndicator(
+    CircularProgressIndicator(
         modifier = modifier,
-        color = color,
-        polygons = AppPolygons.loading
+        color = color
     )
 }
 
 /** Loading indicator inside a tonal pill — for inline "sedang memuat" states. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppLoadingPill(
     message: String = "Memuat…",
@@ -64,11 +63,19 @@ fun AppLoadingPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
     ) {
-        ContainedLoadingIndicator(
-            modifier = Modifier.size(28.dp),
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            indicatorColor = MaterialTheme.colorScheme.onSecondaryContainer
-        )
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                strokeWidth = 2.dp
+            )
+        }
         Text(
             text = message,
             style = MaterialTheme.typography.labelLarge,
@@ -77,7 +84,7 @@ fun AppLoadingPill(
     }
 }
 
-/** Wavy determinate bar — download and workflow progress with a bit of life in it. */
+/** Determinate bar — download and workflow progress. */
 @Composable
 fun AppWavyProgress(
     progress: Float,
@@ -85,32 +92,29 @@ fun AppWavyProgress(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
 ) {
-    LinearWavyProgressIndicator(
+    LinearProgressIndicator(
         progress = { progress.coerceIn(0f, 1f) },
         modifier = modifier
             .fillMaxWidth()
             .height(12.dp),
         color = color,
-        trackColor = trackColor,
-        gapSize = 3.dp,
-        stopSize = 3.dp
+        trackColor = trackColor
     )
 }
 
-/** Indeterminate wavy bar — used while a request is in flight. */
+/** Indeterminate bar — used while a request is in flight. */
 @Composable
 fun AppIndeterminateWavyProgress(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
 ) {
-    LinearWavyProgressIndicator(
+    LinearProgressIndicator(
         modifier = modifier
             .fillMaxWidth()
             .height(12.dp),
         color = color,
-        trackColor = trackColor,
-        gapSize = 3.dp
+        trackColor = trackColor
     )
 }
 

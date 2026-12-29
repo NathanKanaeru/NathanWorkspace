@@ -24,13 +24,14 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +56,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nathan.workspace.core.Feedback
 import com.nathan.workspace.data.AppSettings
 import com.nathan.workspace.data.RepoPreferences
+import com.nathan.workspace.data.WebViewSettings
 import com.nathan.workspace.ui.components.AppSnackbarTone
 import com.nathan.workspace.ui.components.showAppSnackbar
 import com.nathan.workspace.ui.profile.ProfileScreen
@@ -103,10 +105,12 @@ private enum class AppTab(
 
 /**
  * Kerangka aplikasi: satu [SnackbarHostState] bersama, WebView yang tetap hidup antar tab,
- * dan navigasi adaptif — `ShortNavigationBar` (ekspresif) di layar sempit, `NavigationRail`
+ * dan navigasi adaptif — `NavigationBar` di layar sempit, `NavigationRail`
  * di layar ≥ 600dp.
+ *
+ * (Dulu `ShortNavigationBar` Material 3 Expressive — diganti `NavigationBar` standar
+ * saat downgrade ke compileSdk 36.)
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainScreen() {
     val context = LocalContext.current
@@ -124,7 +128,15 @@ fun MainScreen() {
 
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.Workflow.ordinal) }
     val useRail = LocalConfiguration.current.screenWidthDp >= 600
+    // Layar penuh Web: sembunyikan navigasi aplikasi selama WebView fullscreen.
+    val webFullscreen = selectedTab == AppTab.Web.ordinal && WebViewSettings.fullscreen
     val reducedMotion = LocalReducedMotion.current
+
+    // Jumlah run yang sedang berjalan — badge angka di tab Workflow.
+    val workflowRuns by workflowViewModel.runs.collectAsState()
+    val activeRunCount = workflowRuns.count {
+        it.status == "in_progress" || it.status == "queued" || it.status == "waiting"
+    }
 
     // Polling hanya hidup saat aplikasi terlihat.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -219,60 +231,99 @@ fun MainScreen() {
     }
 
     if (useRail) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            NavigationRail(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            ) {
-                Spacer(Modifier.height(AppSpacing.md))
-                AppTab.entries.forEachIndexed { index, tab ->
-                    val selected = selectedTab == index
-                    NavigationRailItem(
-                        selected = selected,
-                        onClick = {
-                            if (!selected) {
-                                Feedback.nav()
-                                selectedTab = index
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.description,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        },
-                        label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) }
-                    )
+        if (webFullscreen) {
+            Box(modifier = Modifier.fillMaxSize()) { content() }
+        } else {
+            Row(modifier = Modifier.fillMaxSize()) {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                ) {
+                    Spacer(Modifier.height(AppSpacing.md))
+                    AppTab.entries.forEachIndexed { index, tab ->
+                        val selected = selectedTab == index
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = {
+                                if (!selected) {
+                                    Feedback.nav()
+                                    selectedTab = index
+                                }
+                            },
+                            icon = {
+                                NavTabIcon(
+                                    tab = tab,
+                                    selected = selected,
+                                    badgeCount = if (tab == AppTab.Workflow) activeRunCount else 0
+                                )
+                            },
+                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
                 }
+                Box(modifier = Modifier.weight(1f)) { content() }
             }
-            Box(modifier = Modifier.weight(1f)) { content() }
         }
     } else {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f)) { content() }
-            ShortNavigationBar {
-                AppTab.entries.forEachIndexed { index, tab ->
-                    val selected = selectedTab == index
-                    ShortNavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            if (!selected) {
-                                Feedback.nav()
-                                selectedTab = index
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.description,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        },
-                        label = { Text(tab.label) }
-                    )
+        if (webFullscreen) {
+            Box(modifier = Modifier.fillMaxSize()) { content() }
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1f)) { content() }
+                NavigationBar {
+                    AppTab.entries.forEachIndexed { index, tab ->
+                        val selected = selectedTab == index
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                if (!selected) {
+                                    Feedback.nav()
+                                    selectedTab = index
+                                }
+                            },
+                            icon = {
+                                NavTabIcon(
+                                    tab = tab,
+                                    selected = selected,
+                                    badgeCount = if (tab == AppTab.Workflow) activeRunCount else 0
+                                )
+                            },
+                            label = { Text(tab.label) }
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** Ikon tab; tab Workflow menampilkan badge jumlah run yang sedang berjalan (hilang saat 0). */
+@Composable
+private fun NavTabIcon(tab: AppTab, selected: Boolean, badgeCount: Int) {
+    val icon: @Composable () -> Unit = {
+        Icon(
+            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+            contentDescription = tab.description,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+    if (badgeCount > 0) {
+        BadgedBox(
+            badge = {
+                Badge(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Text(
+                        text = badgeCount.toString(),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        ) {
+            icon()
+        }
+    } else {
+        icon()
     }
 }
 

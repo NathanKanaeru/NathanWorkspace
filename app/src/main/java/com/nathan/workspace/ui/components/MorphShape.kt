@@ -5,10 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +23,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.nathan.workspace.ui.theme.AppMotion
 import com.nathan.workspace.ui.theme.LocalReducedMotion
+import com.nathan.workspace.ui.theme.toPath
 
 /**
  * DESIGN.md v3.0: shape as a state. Draws an expressive polygon and, whenever [polygon]
@@ -33,7 +32,6 @@ import com.nathan.workspace.ui.theme.LocalReducedMotion
  *
  * The morph is a spatial transition, so it becomes an instant swap under reduced motion.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MorphShape(
     polygon: RoundedPolygon,
@@ -75,8 +73,8 @@ fun MorphShape(
             val path = if (morph == null) {
                 staticPath
             } else {
-                workingPath.rewind()
-                morph.toPath(progress.value.coerceIn(0f, 1f), workingPath)
+                morphToPath(morph, progress.value.coerceIn(0f, 1f), workingPath)
+                workingPath
             }
             val scale = size.minDimension / 2f
             withTransform({
@@ -108,4 +106,24 @@ fun MorphIcon(
     ) {
         icon()
     }
+}
+
+/**
+ * Morph → [Path], dulu `androidx.compose.material3.toPath` (material3 1.5.x).
+ * Menginterpolasi kubik morph pada [progress] lalu menulisnya ke [out].
+ */
+private fun morphToPath(morph: Morph, progress: Float, out: Path) {
+    out.rewind()
+    val cubics = morph.asCubics(progress)
+    if (cubics.isEmpty()) return
+    val first = cubics.first()
+    out.moveTo(first.anchor0X, first.anchor0Y)
+    for (cubic in cubics) {
+        out.cubicTo(
+            cubic.control0X, cubic.control0Y,
+            cubic.control1X, cubic.control1Y,
+            cubic.anchor1X, cubic.anchor1Y
+        )
+    }
+    out.close()
 }

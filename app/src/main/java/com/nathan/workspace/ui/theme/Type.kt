@@ -1,6 +1,7 @@
 package com.nathan.workspace.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -15,6 +16,7 @@ import com.nathan.workspace.R
  * so every weight below is a real instance instead of a synthetic slant.
  * JetBrains Mono is not bundled — log output uses the platform monospace family.
  */
+@OptIn(ExperimentalTextApi::class)
 private fun interVar(weight: Int) = Font(
     resId = R.font.inter_variable,
     weight = FontWeight(weight),

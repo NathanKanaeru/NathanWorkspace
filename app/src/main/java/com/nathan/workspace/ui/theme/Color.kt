@@ -4,7 +4,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// ===== DESIGN.md v3.0 — M3 Dark Scheme (primary scheme) =====
+// ===== DESIGN.md v4.0 — M3 Dark Scheme (primary scheme) =====
 internal val DarkPrimary = Color(0xFFA6C8FF)
 internal val DarkOnPrimary = Color(0xFF02315E)
 internal val DarkPrimaryContainer = Color(0xFF234776)
@@ -21,20 +21,20 @@ internal val DarkError = Color(0xFFFFB4AB)
 internal val DarkOnError = Color(0xFF690005)
 internal val DarkErrorContainer = Color(0xFF93000A)
 internal val DarkOnErrorContainer = Color(0xFFFFDAD6)
-internal val DarkBackground = Color(0xFF111318)
+internal val DarkBackground = Color(0xFF0E1013)
 internal val DarkOnBackground = Color(0xFFE1E2E9)
-internal val DarkSurface = Color(0xFF111318)
+internal val DarkSurface = Color(0xFF0E1013)
 internal val DarkOnSurface = Color(0xFFE1E2E9)
 internal val DarkSurfaceVariant = Color(0xFF43474E)
 internal val DarkOnSurfaceVariant = Color(0xFFC4C6CF)
 internal val DarkOutline = Color(0xFF8D9199)
 internal val DarkOutlineVariant = Color(0xFF43474E)
-internal val DarkSurfaceContainerLowest = Color(0xFF0C0E13)
-internal val DarkSurfaceContainerLow = Color(0xFF191C20)
+internal val DarkSurfaceContainerLowest = Color(0xFF0B0D12)
+internal val DarkSurfaceContainerLow = Color(0xFF101318)
 internal val DarkSurfaceContainer = Color(0xFF1D2024)
 internal val DarkSurfaceContainerHigh = Color(0xFF282A2F)
 internal val DarkSurfaceContainerHighest = Color(0xFF32353A)
-internal val DarkSurfaceDim = Color(0xFF111318)
+internal val DarkSurfaceDim = Color(0xFF0E1013)
 internal val DarkSurfaceBright = Color(0xFF37393E)
 internal val DarkInverseSurface = Color(0xFFE1E2E9)
 internal val DarkInverseOnSurface = Color(0xFF2E3035)
@@ -53,6 +53,71 @@ internal val FixedTertiary = Color(0xFFF7D8FF)
 internal val FixedOnTertiary = Color(0xFF27142F)
 internal val FixedTertiaryDim = Color(0xFFDABDE2)
 internal val FixedOnTertiaryVariant = Color(0xFF553F5D)
+
+// ===== DESIGN.md v4.0 — True-black OLED variant of the dark scheme =====
+// Only the surface scale goes to pure black; every other role inherits the
+// dark values so accent, status and fixed colors never shift with the toggle.
+internal val OledBackground = Color(0xFF000000)
+internal val OledSurface = Color(0xFF000000)
+internal val OledSurfaceContainerLowest = Color(0xFF000000)
+internal val OledSurfaceContainerLow = Color(0xFF050505)
+internal val OledSurfaceContainer = Color(0xFF0A0A0A)
+internal val OledSurfaceContainerHigh = Color(0xFF111111)
+internal val OledSurfaceContainerHighest = Color(0xFF171717)
+internal val OledSurfaceDim = Color(0xFF000000)
+internal val OledSurfaceBright = Color(0xFF1A1A1A)
+internal val OledOutlineVariant = Color(0xFF2A2D33)
+
+val OledColors = darkColorScheme(
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
+    inversePrimary = DarkInversePrimary,
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
+    tertiary = DarkTertiary,
+    onTertiary = DarkOnTertiary,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = DarkOnTertiaryContainer,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
+    background = OledBackground,
+    onBackground = DarkOnBackground,
+    surface = OledSurface,
+    onSurface = DarkOnSurface,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkOnSurfaceVariant,
+    surfaceTint = DarkPrimary,
+    inverseSurface = DarkInverseSurface,
+    inverseOnSurface = DarkInverseOnSurface,
+    outline = DarkOutline,
+    outlineVariant = OledOutlineVariant,
+    scrim = Color(0xFF000000),
+    surfaceBright = OledSurfaceBright,
+    surfaceDim = OledSurfaceDim,
+    surfaceContainer = OledSurfaceContainer,
+    surfaceContainerHigh = OledSurfaceContainerHigh,
+    surfaceContainerHighest = OledSurfaceContainerHighest,
+    surfaceContainerLow = OledSurfaceContainerLow,
+    surfaceContainerLowest = OledSurfaceContainerLowest,
+    primaryFixed = FixedPrimary,
+    primaryFixedDim = FixedPrimaryDim,
+    onPrimaryFixed = FixedOnPrimary,
+    onPrimaryFixedVariant = FixedOnPrimaryVariant,
+    secondaryFixed = FixedSecondary,
+    secondaryFixedDim = FixedSecondaryDim,
+    onSecondaryFixed = FixedOnSecondary,
+    onSecondaryFixedVariant = FixedOnSecondaryVariant,
+    tertiaryFixed = FixedTertiary,
+    tertiaryFixedDim = FixedTertiaryDim,
+    onTertiaryFixed = FixedOnTertiary,
+    onTertiaryFixedVariant = FixedOnTertiaryVariant
+)
 
 // ===== DESIGN.md v3.0 — M3 Light Scheme (opposite scheme) =====
 internal val LightPrimary = Color(0xFF3D5F90)

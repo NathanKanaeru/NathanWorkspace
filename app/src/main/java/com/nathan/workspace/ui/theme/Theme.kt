@@ -4,27 +4,26 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.nathan.workspace.data.AppSettings
 import com.nathan.workspace.data.AppThemeMode
 
 /**
- * The app theme: DESIGN.md v3.0 tokens wrapped in Material 3 **Expressive**.
+ * The app theme: DESIGN.md v4.0 tokens wrapped in standard Material 3.
  *
- * `MaterialExpressiveTheme` supplies the motion scheme used by every M3 component, so
- * buttons, sheets, nav bars and chips animate with the expressive springs by default —
- * the app only has to ask for the spec it wants through `motionSpatial()` /
- * `motionEffects()` / `motionValue()`.
+ * (Dulu Material 3 Expressive via `MaterialExpressiveTheme` + `MotionScheme.expressive()` —
+ * dihapus saat downgrade ke compileSdk 36, karena API ekspresif itu hanya ada di
+ * material3 1.5.x yang menuntut compileSdk 37. Animasi tetap memakai token
+ * [motionSpatial] / [motionEffects] / [motionValue] dari `Motion.kt`.)
+ *
+ * Mode gelap punya varian true-black (`OledColors`) untuk layar OLED, diaktifkan
+ * lewat sakelar "Hitam pekat (OLED)" di Profil → Tampilan (`AppSettings.oledBlack`).
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NathanWorkspaceTheme(
     themeMode: AppThemeMode = AppSettings.themeMode,
@@ -36,15 +35,19 @@ fun NathanWorkspaceTheme(
         AppThemeMode.Light -> false
     }
 
+    val colorScheme = when {
+        dark && AppSettings.oledBlack -> OledColors
+        dark -> DarkColors
+        else -> LightColors
+    }
+
     val reducedMotion = rememberSystemReducedMotion()
-    val motionScheme = remember { MotionScheme.expressive() }
 
     ApplySystemBarAppearance(dark)
 
     CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
-        MaterialExpressiveTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
-            motionScheme = motionScheme,
+        MaterialTheme(
+            colorScheme = colorScheme,
             shapes = AppShapes,
             typography = AppTypography,
             content = content

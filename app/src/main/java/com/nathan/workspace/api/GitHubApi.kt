@@ -67,7 +67,7 @@ object GitHubApi {
         .url(url)
         .header("Authorization", "Bearer $token")
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "NathanWorkspace-Android/3.0")
+        .header("User-Agent", "NathanWorkspace-Android/4.2")
 
     private fun parseJson(body: String): Result<JsonObject> {
         return try {
@@ -104,6 +104,7 @@ object GitHubApi {
         runNumber = obj.get("run_number").safeInt(),
         displayTitle = obj.get("display_title").safeString(),
         headBranch = obj.get("head_branch").safeString(),
+        headSha = obj.get("head_sha").safeString(),
         actorLogin = obj.get("actor")?.let { if (it.isJsonObject) it.asJsonObject.get("login").safeString() else "" }
             ?: ""
     )
@@ -433,6 +434,44 @@ object GitHubApi {
         }
     }
 
+    suspend fun rerunFailedJobs(
+        token: String,
+        runId: Long,
+        owner: String = OWNER,
+        repo: String = REPO
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val response = authRequest("$API_BASE/repos/$owner/$repo/actions/runs/$runId/rerun-failed-jobs", token)
+                .post("".toRequestBody(jsonMediaType)).build().let { client.newCall(it).execute() }
+            if (response.isSuccessful) {
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception(httpMessage(response.code, "Menjalankan ulang job yang gagal")))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Gagal menjalankan ulang job yang gagal: ${e.message}"))
+        }
+    }
+
+    suspend fun rerunRun(
+        token: String,
+        runId: Long,
+        owner: String = OWNER,
+        repo: String = REPO
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val response = authRequest("$API_BASE/repos/$owner/$repo/actions/runs/$runId/rerun", token)
+                .post("".toRequestBody(jsonMediaType)).build().let { client.newCall(it).execute() }
+            if (response.isSuccessful) {
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception(httpMessage(response.code, "Menjalankan ulang run")))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Gagal menjalankan ulang run: ${e.message}"))
+        }
+    }
+
     suspend fun getRunJobs(
         token: String,
         runId: Long,
@@ -519,6 +558,7 @@ data class WorkflowRunInfo(
     val runNumber: Int = 0,
     val displayTitle: String = "",
     val headBranch: String = "",
+    val headSha: String = "",
     val actorLogin: String = ""
 ) {
     val isActive: Boolean get() = status == "in_progress" || status == "queued" || status == "pending"

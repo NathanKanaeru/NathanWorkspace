@@ -3,15 +3,19 @@ package com.nathan.workspace.viewmodel
 import android.app.Application
 import android.app.DownloadManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Environment
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.AndroidViewModel
 import com.nathan.workspace.api.AssetInfo
 import com.nathan.workspace.api.GitHubApi
 import com.nathan.workspace.api.ReleaseInfo
 import com.nathan.workspace.api.RepoInfo
 import com.nathan.workspace.core.Format
+import com.nathan.workspace.data.DownloadHistory
+import com.nathan.workspace.data.DownloadHistoryEntry
 import com.nathan.workspace.data.RepoPreferences
 import com.nathan.workspace.data.RepoTarget
 import kotlinx.coroutines.CoroutineScope
@@ -78,8 +82,12 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
     private val _completedAssets = MutableStateFlow<Set<Long>>(emptySet())
     val completedAssets: StateFlow<Set<Long>> = _completedAssets.asStateFlow()
 
+    /** Riwayat unduhan yang selesai (50 entri terbaru), dari [DownloadHistory]. */
+    val downloadHistory: StateFlow<List<DownloadHistoryEntry>> = DownloadHistory.entries
+
     private val dmIdToAsset = mutableMapOf<Long, Long>()
     private val lastBytesMap = mutableMapOf<Long, Long>()
+    private val updateStatusCache = mutableMapOf<Long, ApkUpdateStatus>()
     private val downloadManager: DownloadManager =
         application.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     private val prefs = application.getSharedPreferences("downloads_repo", Context.MODE_PRIVATE)
@@ -88,6 +96,7 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
     private var pollingJob: Job? = null
 
     init {
+        DownloadHistory.init(application)
         restoreActiveDownloads()
         startPolling()
     }
@@ -134,6 +143,7 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
                     val downloadedIndex = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
                     val totalIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
                     val reasonIndex = cursor.getColumnIndex(DownloadManager.COLUMN_REASON)
+                    val titleIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
                     if (idIndex < 0 || statusIndex < 0) continue
 
                     val dmId = cursor.getLong(idIndex)
@@ -144,11 +154,18 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
                     val downloaded = if (downloadedIndex >= 0) cursor.getLong(downloadedIndex) else 0L
                     val total = if (totalIndex >= 0) cursor.getLong(totalIndex) else 0L
                     val reason = if (reasonIndex >= 0) cursor.getInt(reasonIndex) else 0
+                    val dmTitle = if (titleIndex >= 0) {
+                        runCatching { cursor.getString(titleIndex) }.getOrNull()
+                    } else {
+                        null
+                    }
 
                     when (status) {
                         DownloadManager.STATUS_SUCCESSFUL -> {
                             _progressMap.value = _progressMap.value + (assetId to 100)
                             _completedAssets.value = _completedAssets.value + assetId
+                            recordDownloadHistory(assetId, dmTitle, total)
+                            updateStatusCache.remove(assetId)
                             removeActiveDownload(dmId)
                         }
 
@@ -181,6 +198,37 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
 
         // Entri yang sudah tidak ada di DownloadManager (dibatalkan sistem / data dibersihkan)
         (dmIdToAsset.keys - seen).forEach { removeActiveDownload(it) }
+    }
+
+    /**
+     * Mencatat unduhan yang selesai ke riwayat. Nama aset dicari dari rilis yang sedang
+     * dimuat; kalau tidak ketemu, dipakai judul dari DownloadManager, lalu "Aset #id".
+     * Tidak pernah melempar — riwayat tidak boleh menggagalkan polling.
+     */
+    private fun recordDownloadHistory(assetId: Long, dmTitle: String?, totalBytes: Long) {
+        runCatching {
+            val asset = _releases.value.asSequence()
+                .flatMap { it.assets }
+                .firstOrNull { it.id == assetId }
+            val name = asset?.name
+                ?.takeIf { it.isNotBlank() }
+                ?: dmTitle?.takeIf { it.isNotBlank() }
+                ?: "Aset #$assetId"
+            val size = when {
+                asset != null && asset.size > 0 -> asset.size
+                totalBytes > 0 -> totalBytes
+                asset != null -> downloadedFile(asset)?.length() ?: 0L
+                else -> 0L
+            }
+            DownloadHistory.add(
+                DownloadHistoryEntry(
+                    assetName = name,
+                    repoFullName = RepoPreferences.target.fullName,
+                    sizeBytes = size,
+                    finishedAtMillis = System.currentTimeMillis()
+                )
+            )
+        }
     }
 
     private fun reasonText(reason: Int): String = when (reason) {
@@ -228,6 +276,7 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
             val downloadId = downloadManager.enqueue(request)
             _downloadErrors.value = _downloadErrors.value - asset.id
             _completedAssets.value = _completedAssets.value - asset.id
+            updateStatusCache.remove(asset.id)
             saveActiveDownload(downloadId, asset.id)
             _progressMap.value = _progressMap.value + (asset.id to 0)
             _speedMap.value = _speedMap.value + (asset.id to "Menyiapkan unduhan…")
@@ -244,6 +293,7 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
             removeActiveDownload(dmId)
         }
         downloadedFile(asset)?.delete()
+        updateStatusCache.remove(asset.id)
         _progressMap.value = _progressMap.value - asset.id
         _speedMap.value = _speedMap.value - asset.id
         _downloadErrors.value = _downloadErrors.value - asset.id
@@ -255,6 +305,56 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun consumeCompleted(assetId: Long) {
         _completedAssets.value = _completedAssets.value - assetId
+    }
+
+    // ------------------------------------------------------------- riwayat unduhan
+
+    fun removeHistoryEntry(id: String) {
+        DownloadHistory.remove(id)
+    }
+
+    fun clearHistory() {
+        DownloadHistory.clear()
+    }
+
+    // ------------------------------------------------------------- cek update APK
+
+    /**
+     * Status versi APK yang sudah terunduh dibanding versi yang terpasang. Hasilnya
+     * di-cache per assetId supaya PackageManager tidak dibaca ulang tiap recomposition;
+     * cache dibersihkan saat file berubah (unduh ulang / batal / selesai).
+     * Semua kegagalan membaca menghasilkan [ApkUpdateStatus.Unknown] (tanpa badge).
+     */
+    fun apkUpdateStatus(asset: AssetInfo): ApkUpdateStatus {
+        if (!asset.isApk) return ApkUpdateStatus.Unknown
+        updateStatusCache[asset.id]?.let { return it }
+        val status = computeApkUpdateStatus(asset)
+        updateStatusCache[asset.id] = status
+        return status
+    }
+
+    @Suppress("DEPRECATION")
+    private fun computeApkUpdateStatus(asset: AssetInfo): ApkUpdateStatus {
+        return try {
+            val context = getApplication<Application>()
+            val file = downloadedFile(asset) ?: return ApkUpdateStatus.Unknown
+            // Package dibaca dari manifest APK — tidak pernah ditebak dari nama file.
+            val archive = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                ?: return ApkUpdateStatus.Unknown
+            val packageName = archive.packageName
+            val installed = try {
+                context.packageManager.getPackageInfo(packageName, 0)
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            } catch (_: Exception) {
+                null
+            } ?: return ApkUpdateStatus.NotInstalled
+            val fileVersion = PackageInfoCompat.getLongVersionCode(archive)
+            val installedVersion = PackageInfoCompat.getLongVersionCode(installed)
+            if (fileVersion > installedVersion) ApkUpdateStatus.UpdateAvailable else ApkUpdateStatus.UpToDate
+        } catch (_: Exception) {
+            ApkUpdateStatus.Unknown
+        }
     }
 
     // ------------------------------------------------------------- repo aktif
@@ -379,4 +479,19 @@ class RepoViewModel(application: Application) : AndroidViewModel(application) {
 sealed interface TargetEvent {
     data class Success(val fullName: String) : TargetEvent
     data class Failure(val message: String) : TargetEvent
+}
+
+/** Hasil perbandingan versi APK terunduh dengan versi yang terpasang di perangkat. */
+enum class ApkUpdateStatus {
+    /** File lebih baru dari yang terpasang — ada update. */
+    UpdateAvailable,
+
+    /** Versi file sama dengan yang terpasang. */
+    UpToDate,
+
+    /** Paket dari file APK belum terpasang di perangkat. */
+    NotInstalled,
+
+    /** Tidak bisa ditentukan (file hilang / package tidak terbaca) — tanpa badge. */
+    Unknown
 }

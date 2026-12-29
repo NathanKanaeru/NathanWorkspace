@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Notifikasi saat run selesai (Android 13 ke atas meminta izin saat runtime). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Getaran halus untuk umpan balik tombol (bisa dimatikan di Profil). -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
