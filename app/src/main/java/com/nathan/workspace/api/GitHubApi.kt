@@ -67,7 +67,7 @@ object GitHubApi {
         .url(url)
         .header("Authorization", "Bearer $token")
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "NathanWorkspace-Android/4.2")
+        .header("User-Agent", "NathanWorkspace-Android/4.3")
 
     private fun parseJson(body: String): Result<JsonObject> {
         return try {

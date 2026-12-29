@@ -39,64 +39,64 @@ val AppMonoFont: FontFamily = FontFamily.Monospace
 
 val AppTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 57.sp,
-        lineHeight = 63.sp, letterSpacing = (-0.25).sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 57.sp,
+        lineHeight = 64.sp, letterSpacing = (-0.25).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 48.sp,
-        lineHeight = 53.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 45.sp,
+        lineHeight = 52.sp
     ),
     displaySmall = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 40.sp,
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 36.sp,
         lineHeight = 44.sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 33.sp,
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 32.sp,
         lineHeight = 40.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 28.sp,
-        lineHeight = 34.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 28.sp,
+        lineHeight = 36.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 23.sp,
-        lineHeight = 28.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 24.sp,
+        lineHeight = 32.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 19.sp,
-        lineHeight = 24.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 22.sp,
+        lineHeight = 28.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 16.sp,
-        lineHeight = 22.sp, letterSpacing = 0.15.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+        lineHeight = 24.sp, letterSpacing = 0.1.sp
     ),
     titleSmall = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-        lineHeight = 18.sp, letterSpacing = 0.1.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+        lineHeight = 20.sp, letterSpacing = 0.1.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 16.sp,
         lineHeight = 24.sp, letterSpacing = 0.15.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp,
-        lineHeight = 20.sp, letterSpacing = 0.2.sp
+        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp,
+        lineHeight = 20.sp, letterSpacing = 0.15.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 11.sp,
-        lineHeight = 17.sp, letterSpacing = 0.3.sp
+        fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp,
+        lineHeight = 16.sp, letterSpacing = 0.2.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-        lineHeight = 18.sp, letterSpacing = 0.1.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+        lineHeight = 20.sp, letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 11.sp,
-        lineHeight = 15.sp, letterSpacing = 0.4.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+        lineHeight = 16.sp, letterSpacing = 0.1.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 9.sp,
-        lineHeight = 13.sp, letterSpacing = 0.4.sp
+        fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
+        lineHeight = 16.sp, letterSpacing = 0.1.sp
     )
 )
 

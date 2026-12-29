@@ -7,9 +7,11 @@ import androidx.compose.ui.unit.dp
 object AppSpacing {
     val xs = 4.dp
     val sm = 8.dp
+    val compact = 12.dp
     val md = 16.dp
-    val lg = 24.dp
-    val xl = 48.dp
+    val lg = 20.dp
+    val xl = 32.dp
+    val xxl = 48.dp
 
     /** Minimum touch target, even when the visual element is smaller. */
     val touchTarget = 48.dp
@@ -24,10 +26,10 @@ object AppSizes {
 
     /** Skeleton/placeholder blocks. */
     val skeletonLine = 12.dp
-    val skeletonCard = 96.dp
+    val skeletonCard = 80.dp
 
     /** Hero panels and empty-state art. */
-    val heroArt = 96.dp
+    val heroArt = 64.dp
 }
 
 /**

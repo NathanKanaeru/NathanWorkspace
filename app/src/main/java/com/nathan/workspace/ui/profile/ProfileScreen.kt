@@ -62,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -85,6 +86,7 @@ import com.nathan.workspace.data.SettingsBackup
 import com.nathan.workspace.ui.components.AppButton
 import com.nathan.workspace.ui.components.AppButtonStyle
 import com.nathan.workspace.ui.components.AppConfirmSheet
+import com.nathan.workspace.ui.components.AppDivider
 import com.nathan.workspace.ui.components.AppHeroCard
 import com.nathan.workspace.ui.components.AppIconButton
 import com.nathan.workspace.ui.components.AppIconButtonStyle
@@ -135,8 +137,8 @@ fun ProfileScreen(
     val followers = prefs.getString("github_followers", "0")?.toIntOrNull() ?: 0
     val following = prefs.getString("github_following", "0")?.toIntOrNull() ?: 0
 
-    val runs by workflowViewModel.runs.collectAsState()
-    val releases by repoViewModel.releases.collectAsState()
+    val runs by workflowViewModel.runs.collectAsStateWithLifecycle()
+    val releases by repoViewModel.releases.collectAsStateWithLifecycle()
 
     var storageRefresh by remember { mutableIntStateOf(0) }
     val storage = remember(storageRefresh) {
@@ -204,12 +206,12 @@ fun ProfileScreen(
                 .fillMaxSize()
                 .then(scrollModifier),
             contentPadding = PaddingValues(
-                start = AppSpacing.lg,
-                end = AppSpacing.lg,
+                start = AppSpacing.md,
+                end = AppSpacing.md,
                 top = inner.calculateTopPadding() + AppSpacing.sm,
-                bottom = inner.calculateBottomPadding() + AppSpacing.xl
+                bottom = inner.calculateBottomPadding() + AppSpacing.lg
             ),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.compact)
         ) {
             item {
                 AppHeroCard(accent = MaterialTheme.colorScheme.primary) {
@@ -220,7 +222,7 @@ fun ProfileScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(64.dp)
+                                .size(56.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
@@ -231,7 +233,7 @@ fun ProfileScreen(
                                     contentDescription = "Avatar $login",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(64.dp)
+                                        .size(56.dp)
                                         .clip(CircleShape)
                                 )
                             } else {
@@ -246,7 +248,7 @@ fun ProfileScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = name.ifBlank { login.ifBlank { "Pengguna GitHub" } },
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
@@ -269,60 +271,56 @@ fun ProfileScreen(
                         Text(
                             text = bio,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
 
-                    VGap(AppSpacing.md)
-                    AppButton(
-                        text = "Buka profil GitHub",
-                        onClick = {
-                            AppIntents.openUrl(
-                                context,
-                                if (login.isBlank()) "https://github.com" else "https://github.com/$login"
-                            )
-                        },
+                    VGap(AppSpacing.compact)
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                        style = AppButtonStyle.Tonal,
-                        feedback = FeedbackKind.None
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-                ) {
-                    StatTile(
-                        label = "Repo",
-                        value = publicRepos.toString(),
-                        icon = Icons.Rounded.Folder,
-                        animatedValue = publicRepos,
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatTile(
-                        label = "Pengikut",
-                        value = followers.toString(),
-                        icon = Icons.Rounded.Person,
-                        animatedValue = followers,
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatTile(
-                        label = "Mengikuti",
-                        value = following.toString(),
-                        icon = Icons.Rounded.CheckCircle,
-                        animatedValue = following,
-                        modifier = Modifier.weight(1f)
-                    )
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(
+                            "Repo" to publicRepos,
+                            "Pengikut" to followers,
+                            "Mengikuti" to following
+                        ).forEach { (label, value) ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = value.toString(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        AppButton(
+                            text = "GitHub",
+                            onClick = {
+                                AppIntents.openUrl(
+                                    context,
+                                    if (login.isBlank()) "https://github.com" else "https://github.com/$login"
+                                )
+                            },
+                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                            style = AppButtonStyle.Tonal,
+                            feedback = FeedbackKind.None
+                        )
+                    }
                 }
             }
 
             item {
                 AppSectionCard(
-                    title = "Ringkasan aktivitas",
-                    subtitle = "Dari data yang sedang ditampilkan aplikasi"
+                    title = "Aktivitas"
                 ) {
                     AppKeyValueRow(
                         label = "Run dipantau",
@@ -362,8 +360,7 @@ fun ProfileScreen(
 
             item {
                 AppSectionCard(
-                    title = "Tampilan",
-                    subtitle = "Tema mengikuti sistem secara bawaan"
+                    title = "Preferensi"
                 ) {
                     ThemeSegmentedControl(
                         selected = AppSettings.themeMode,
@@ -381,21 +378,8 @@ fun ProfileScreen(
                             AppSettings.updateOledBlack(enabled)
                         }
                     )
-                    VGap(AppSpacing.sm)
-                    Text(
-                        text = "Mode gelap memakai palet utama aplikasi; mode terang memakai " +
-                            "padanan terangnya dengan kontras yang sama.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+                    AppDivider()
 
-            item {
-                AppSectionCard(
-                    title = "Suara & getaran",
-                    subtitle = "Umpan balik halus untuk setiap aksi"
-                ) {
                     AppSwitchRow(
                         title = "Efek suara",
                         subtitle = "Bunyi pendek saat tombol, navigasi, dan unduhan",
@@ -420,14 +404,8 @@ fun ProfileScreen(
                         leading = { RowLeading(Icons.Rounded.Bolt, AppStatus.success) },
                         onClick = { Feedback.confirm() }
                     )
-                }
-            }
+                    AppDivider()
 
-            item {
-                AppSectionCard(
-                    title = "Layar",
-                    subtitle = "Memantau run lebih nyaman tanpa layar mati"
-                ) {
                     AppSwitchRow(
                         title = "Layar selalu menyala",
                         subtitle = "Aktif selama aplikasi terbuka",
@@ -437,14 +415,8 @@ fun ProfileScreen(
                             AppSettings.updateKeepScreenOn(enabled)
                         }
                     )
-                }
-            }
+                    AppDivider()
 
-            item {
-                AppSectionCard(
-                    title = "Notifikasi",
-                    subtitle = "Beri tahu saat workflow selesai"
-                ) {
                     AppSwitchRow(
                         title = "Beri tahu saat run selesai",
                         subtitle = "Notifikasi sekali saat run yang dipantau selesai",
@@ -468,20 +440,12 @@ fun ProfileScreen(
                             }
                         )
                     }
-                    VGap(AppSpacing.sm)
-                    Text(
-                        text = "Notifikasi muncul sekali saat run selesai, walau aplikasi sedang di latar. " +
-                            "Mengetuknya membuka aplikasi.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
 
             item {
                 AppSectionCard(
-                    title = "Penyimpanan",
-                    subtitle = "APK dan aset rilis yang tersimpan di perangkat"
+                    title = "Data"
                 ) {
                     AppKeyValueRow(
                         label = "Ukuran terpakai",
@@ -504,7 +468,7 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
                     ) {
                         AppButton(
-                            text = "Hapus unduhan",
+                            text = "Hapus file",
                             onClick = { showClearDownloads = true },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outlined,
@@ -534,40 +498,16 @@ fun ProfileScreen(
                         enabled = cacheBytes > 0,
                         feedback = FeedbackKind.None
                     )
-                    Text(
-                        text = "Cache berisi gambar avatar dan data sementara WebView. " +
-                            "Sesi login dan data unduhan tidak ikut terhapus.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+                    AppDivider()
 
-            item {
-                AppSectionCard(
-                    title = "Repo yang dipantau",
-                    subtitle = "Dipakai tab Repo untuk membaca rilis"
-                ) {
                     AppKeyValueRow(
                         label = "Repo aktif",
                         value = RepoPreferences.target.fullName,
                         leading = { RowLeading(Icons.Rounded.Folder, MaterialTheme.colorScheme.primary) },
                         monospace = true
                     )
-                    Text(
-                        text = "Ganti repo dari tombol di tab Repo, atau ketik manual / pilih dari " +
-                            "daftar repo yang bisa diakses token.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+                    AppDivider()
 
-            item {
-                AppSectionCard(
-                    title = "Cadangan",
-                    subtitle = "Simpan dan pulihkan pengaturan"
-                ) {
                     AppListRow(
                         title = "Cadangkan pengaturan",
                         subtitle = "Tema, repo, bookmark, dan riwayat ke file JSON",
@@ -603,7 +543,7 @@ fun ProfileScreen(
             }
 
             item {
-                AppSectionCard(title = "Tentang") {
+                AppSectionCard(title = "Tentang & akun") {
                     AppListRow(
                         title = "Lisensi open source",
                         subtitle = "Inter, AndroidX, Compose, OkHttp, Gson",
@@ -714,21 +654,25 @@ private fun RowLeading(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     accent: androidx.compose.ui.graphics.Color
 ) {
-    MorphIcon(
-        polygon = AppPolygons.idle,
-        icon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(18.dp)
-            )
-        },
-        modifier = Modifier.size(36.dp)
-    )
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(AppShapeTokens.nestedCard)
+            .background(
+                MaterialTheme.colorScheme.surfaceContainerHigh,
+                AppShapeTokens.nestedCard
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(19.dp)
+        )
+    }
 }
 
-/** Pemilih tema: tiga segmen dengan indikator yang meluncur mulus. */
 @Composable
 private fun ThemeSegmentedControl(
     selected: AppThemeMode,

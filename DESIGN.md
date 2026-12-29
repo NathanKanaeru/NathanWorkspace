@@ -1,9 +1,9 @@
 # NathanWorkspace
 
 ---
-version: 4.2
+version: 4.3
 name: NathanWorkspace
-description: A developer's terminal in your pocket — dark, precise, quietly expressive
+description: Material 3 compact-elegant — calm tonal surfaces, standard type scale, 16dp page padding, one primary action per screen
 colors:
   primary: "#a6c8ff"
   surfaceTint: "#a6c8ff"
@@ -22,9 +22,9 @@ colors:
   onError: "#690005"
   errorContainer: "#93000a"
   onErrorContainer: "#ffdad6"
-  background: "#0e1013"
+  background: "#0b0d10"
   onBackground: "#e1e2e9"
-  surface: "#0e1013"
+  surface: "#0b0d10"
   onSurface: "#e1e2e9"
   surfaceVariant: "#43474e"
   onSurfaceVariant: "#c4c6cf"

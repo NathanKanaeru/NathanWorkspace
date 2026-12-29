@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -93,6 +96,7 @@ import com.nathan.workspace.ui.components.VGap
 import com.nathan.workspace.ui.components.showAppSnackbar
 import com.nathan.workspace.ui.theme.AppMotion
 import com.nathan.workspace.ui.theme.AppPolygons
+import com.nathan.workspace.ui.theme.AppShapeTokens
 import com.nathan.workspace.ui.theme.AppSpacing
 import com.nathan.workspace.ui.theme.AppStatus
 import com.nathan.workspace.ui.theme.ChipTone
@@ -118,18 +122,18 @@ fun RepoScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val releases by viewModel.releases.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val errorMessage by viewModel.error.collectAsState()
-    val showAll by viewModel.showAllReleases.collectAsState()
-    val activeDownloads by viewModel.activeDownloads.collectAsState()
-    val progressMap by viewModel.progressMap.collectAsState()
-    val speedMap by viewModel.speedMap.collectAsState()
-    val downloadErrors by viewModel.downloadErrors.collectAsState()
-    val completedAssets by viewModel.completedAssets.collectAsState()
-    val downloadHistory by viewModel.downloadHistory.collectAsState()
-    val targetEvent by viewModel.targetEvent.collectAsState()
+    val releases by viewModel.releases.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.error.collectAsStateWithLifecycle()
+    val showAll by viewModel.showAllReleases.collectAsStateWithLifecycle()
+    val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
+    val progressMap by viewModel.progressMap.collectAsStateWithLifecycle()
+    val speedMap by viewModel.speedMap.collectAsStateWithLifecycle()
+    val downloadErrors by viewModel.downloadErrors.collectAsStateWithLifecycle()
+    val completedAssets by viewModel.completedAssets.collectAsStateWithLifecycle()
+    val downloadHistory by viewModel.downloadHistory.collectAsStateWithLifecycle()
+    val targetEvent by viewModel.targetEvent.collectAsStateWithLifecycle()
     val target = RepoPreferences.target
 
     var showRepoSsheet by rememberSaveable { mutableStateOf(false) }
@@ -208,16 +212,11 @@ fun RepoScreen(
 
     AppScreenScaffold(
         title = "Repo",
-        subtitle = target.fullName,
+        subtitle = "Rilis dan unduhan APK",
         snackbarHostState = snackbarHostState,
         isRefreshing = isRefreshing,
         onRefresh = { viewModel.refresh(token, silent = true) },
         actions = {
-            AppIconButton(
-                icon = Icons.Rounded.SwapHoriz,
-                contentDescription = "Ganti repo",
-                onClick = { showRepoSsheet = true }
-            )
             AppIconButton(
                 icon = Icons.Rounded.Refresh,
                 contentDescription = "Muat ulang rilis",
@@ -232,38 +231,37 @@ fun RepoScreen(
                 .fillMaxWidth()
                 .then(scrollModifier),
             contentPadding = PaddingValues(
-                start = AppSpacing.lg,
-                end = AppSpacing.lg,
+                start = AppSpacing.md,
+                end = AppSpacing.md,
                 top = inner.calculateTopPadding() + AppSpacing.sm,
-                bottom = inner.calculateBottomPadding() + AppSpacing.xl
+                bottom = inner.calculateBottomPadding() + AppSpacing.lg
             ),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.compact)
         ) {
             item {
                 RepoTargetCard(
                     target = target,
                     releaseCount = releases.size,
                     latestTag = releases.firstOrNull()?.tagName.orEmpty(),
-                    onSwitch = { showRepoSsheet = true },
-                    onOpenInBrowser = {
-                        AppIntents.openUrl(context, "https://github.com/${target.fullName}/releases")
-                    }
+                    onSwitch = { showRepoSsheet = true }
                 )
             }
 
             item {
                 AppSectionHeader(
                     title = "Rilis",
-                    subtitle = if (releases.isEmpty()) {
-                        "Belum ada rilis"
-                    } else {
-                        "${releases.size} rilis terbaru"
+                    subtitle = when {
+                        loadFailed && releases.isEmpty() -> "Gagal dimuat"
+                        releases.isEmpty() -> "Belum ada rilis"
+                        else -> "${releases.size} rilis"
                     },
                     action = {
                         AppIconButton(
-                            icon = Icons.Rounded.Refresh,
-                            contentDescription = "Muat ulang",
-                            onClick = { viewModel.refresh(token) }
+                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = "Buka rilis di GitHub",
+                            onClick = {
+                                AppIntents.openUrl(context, "https://github.com/${target.fullName}/releases")
+                            }
                         )
                     }
                 )
@@ -271,14 +269,14 @@ fun RepoScreen(
 
             when {
                 isLoading && releases.isEmpty() -> item {
-                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)) {
-                        repeat(3) { SkeletonCard() }
+                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.compact)) {
+                        repeat(2) { SkeletonCard() }
                     }
                 }
 
                 loadFailed && releases.isEmpty() -> item {
                     ExpressiveEmptyState(
-                        title = "Gagal memuat rilis",
+                        title = "Rilis tidak termuat",
                         message = loadErrorText.ifBlank {
                             "Tidak bisa memuat rilis dari ${target.fullName}. " +
                                 "Periksa koneksi lalu coba lagi."
@@ -298,14 +296,14 @@ fun RepoScreen(
 
                 releases.isEmpty() -> item {
                     ExpressiveEmptyState(
-                        title = "Tidak ada rilis",
+                        title = "Belum ada rilis",
                         message = "${target.fullName} belum punya rilis yang dipublikasikan. " +
                             "Kalau repo ini privat, pastikan token punya izin `repo`.",
                         polygon = AppPolygons.idle,
                         icon = Icons.Rounded.Tag,
                         action = {
                             AppButton(
-                                text = "Coba repo lain",
+                                text = "Ganti repo",
                                 onClick = { showRepoSsheet = true },
                                 icon = Icons.Rounded.SwapHoriz
                             )
@@ -314,77 +312,55 @@ fun RepoScreen(
                 }
 
                 else -> {
-                    itemsIndexed(visible, key = { _, release -> release.id }) { index, release ->
-                        // Stagger entrance (pola v4.0 WorkflowScreen): durasi 350ms
-                        // (rentang token 300–450ms), delay 60ms per indeks maks 300ms,
-                        // 0 saat reduced motion aktif.
-                        val enterDelay = if (reducedMotion) 0 else (index * 60).coerceAtMost(300)
-                        val enterDuration = if (reducedMotion) 0 else AppMotion.Medium3
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = fadeIn(
-                                animationSpec = AppMotion.value(
-                                    durationMillis = enterDuration,
-                                    delayMillis = enterDelay
-                                )
-                            ) + slideInVertically(
-                                initialOffsetY = { it / 4 },
-                                animationSpec = AppMotion.value(
-                                    durationMillis = enterDuration,
-                                    delayMillis = enterDelay
-                                )
-                            ),
-                            exit = ExitTransition.None,
-                            modifier = Modifier.animateItem()
-                        ) {
-                            ReleaseCard(
-                                release = release,
-                            isDownloaded = { asset -> viewModel.isDownloaded(asset) },
-                            progressOf = { asset -> progressMap[asset.id] },
-                            speedOf = { asset -> speedMap[asset.id] },
-                            isActive = { asset -> asset.id in activeDownloads },
-                            updateStatusOf = { asset -> viewModel.apkUpdateStatus(asset) },
-                            onShowNotes = { release -> notesRelease = release },
-                            onDownload = { asset -> viewModel.startDownload(token, asset) },
-                            onCancel = { asset -> viewModel.cancelDownload(asset) },
-                            onInstall = { asset ->
-                                val file = viewModel.downloadedFile(asset)
-                                if (file == null) {
+                    itemsIndexed(visible, key = { _, release -> release.id }) { _, release ->
+                        ReleaseCard(
+                            modifier = Modifier.animateItem(),
+                            release = release,
+                        isDownloaded = { asset -> viewModel.isDownloaded(asset) },
+                        progressOf = { asset -> progressMap[asset.id] },
+                        speedOf = { asset -> speedMap[asset.id] },
+                        isActive = { asset -> asset.id in activeDownloads },
+                        updateStatusOf = { asset -> viewModel.apkUpdateStatus(asset) },
+                        onShowNotes = { release -> notesRelease = release },
+                        onDownload = { asset -> viewModel.startDownload(token, asset) },
+                        onCancel = { asset -> viewModel.cancelDownload(asset) },
+                        onInstall = { asset ->
+                            val file = viewModel.downloadedFile(asset)
+                            if (file == null) {
+                                scope.launch {
+                                    snackbarHostState.showAppSnackbar(
+                                        message = "File belum ada, unduh dulu.",
+                                        tone = AppSnackbarTone.Error
+                                    )
+                                }
+                            } else {
+                                Feedback.install()
+                                val ok = AppIntents.installApk(context, file)
+                                if (!ok) {
                                     scope.launch {
                                         snackbarHostState.showAppSnackbar(
-                                            message = "File belum ada, unduh dulu.",
+                                            message = "Tidak bisa membuka pemasang paket",
                                             tone = AppSnackbarTone.Error
                                         )
                                     }
-                                } else {
-                                    Feedback.install()
-                                    val ok = AppIntents.installApk(context, file)
-                                    if (!ok) {
-                                        scope.launch {
-                                            snackbarHostState.showAppSnackbar(
-                                                message = "Tidak bisa membuka pemasang paket",
-                                                tone = AppSnackbarTone.Error
-                                            )
-                                        }
-                                    }
                                 }
-                            },
-                            onShare = { asset ->
-                                viewModel.downloadedFile(asset)?.let { file ->
-                                    AppIntents.shareFile(context, file, asset.contentType)
-                                }
-                            },
-                            onOpenInBrowser = { release ->
-                                AppIntents.openUrl(context, release.htmlUrl)
                             }
-                        )
+                        },
+                        onShare = { asset ->
+                            viewModel.downloadedFile(asset)?.let { file ->
+                                AppIntents.shareFile(context, file, asset.contentType)
+                            }
+                        },
+                        onOpenInBrowser = { release ->
+                            AppIntents.openUrl(context, release.htmlUrl)
+                        }
+                    )
                     }
-                }
 
                     if (releases.size > 3) {
                         item {
                             AppButton(
-                                text = if (showAll) "Tampilkan lebih sedikit" else "Tampilkan semua (${releases.size})",
+                                text = if (showAll) "Ringkas" else "Lihat ${releases.size - 3} rilis lain",
                                 onClick = {
                                     Feedback.toggle(!showAll)
                                     viewModel.setShowAll(!showAll)
@@ -403,16 +379,16 @@ fun RepoScreen(
             // yang jelas, bukan bagian yang hilang begitu saja.
             item {
                 AppSectionHeader(
-                    title = "Riwayat unduhan",
+                    title = "Unduhan",
                     subtitle = if (downloadHistory.isEmpty()) {
-                        "Belum ada unduhan selesai"
+                        "Belum ada unduhan"
                     } else {
-                        "${downloadHistory.size} unduhan selesai"
+                        "${downloadHistory.size} selesai"
                     },
                     action = if (downloadHistory.isNotEmpty()) {
                         {
                             AppButton(
-                                text = "Bersihkan semua",
+                                text = "Bersihkan",
                                 onClick = { showClearHistory = true },
                                 style = AppButtonStyle.Text,
                                 feedback = FeedbackKind.None
@@ -426,30 +402,11 @@ fun RepoScreen(
             if (downloadHistory.isEmpty()) {
                 item {
                     AppCard(contentPadding = PaddingValues(AppSpacing.md)) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.History,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Text(
-                                text = "Belum ada unduhan",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "APK yang selesai diunduh akan tercatat di sini.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                        }
+                        Text(
+                            text = "Belum ada unduhan selesai.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             } else {
@@ -520,64 +477,63 @@ private fun RepoTargetCard(
     target: RepoTarget,
     releaseCount: Int,
     latestTag: String,
-    onSwitch: () -> Unit,
-    onOpenInBrowser: () -> Unit
+    onSwitch: () -> Unit
 ) {
     AppHeroCard(accent = MaterialTheme.colorScheme.primary) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.compact)
         ) {
-            MorphIcon(
-                polygon = AppPolygons.scan,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Folder,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                modifier = Modifier.size(52.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(AppShapeTokens.nestedCard)
+                    .background(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        AppShapeTokens.nestedCard
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Folder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = target.fullName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = target.owner,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
+                    text = target.repo,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
                     text = when {
-                        releaseCount == 0 -> "Memantau rilis repo ini"
-                        latestTag.isNotBlank() -> "$releaseCount rilis · terbaru $latestTag"
+                        releaseCount == 0 -> "Repo aktif"
+                        latestTag.isNotBlank() -> "Terbaru $latestTag · $releaseCount rilis"
                         else -> "$releaseCount rilis"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-        }
-
-        VGap(AppSpacing.md)
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-        ) {
             AppButton(
-                text = "Ganti repo",
+                text = "Ganti",
                 onClick = onSwitch,
-                modifier = Modifier.weight(1f),
+                style = AppButtonStyle.Tonal,
                 icon = Icons.Rounded.SwapHoriz
-            )
-            AppIconButton(
-                icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = "Buka rilis di GitHub",
-                style = AppIconButtonStyle.Tonal,
-                onClick = onOpenInBrowser
             )
         }
     }
@@ -618,22 +574,18 @@ private fun ReleaseCard(
                     )
                     if (release.isPrerelease) {
                         HGap(AppSpacing.xs)
-                        AppOutlinedChip(label = "pre")
+                        AppOutlinedChip(label = "Pra-rilis")
                     }
                 }
                 Text(
-                    text = buildString {
-                        append(Format.relative(release.publishedAt))
-                        append(" · ")
-                        append(Format.date(release.publishedAt))
-                    },
+                    text = Format.relative(release.publishedAt),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (release.body.isNotBlank()) {
                 AppButton(
-                    text = "Catatan rilis",
+                    text = "Catatan",
                     onClick = {
                         Feedback.tap()
                         onShowNotes(release)
@@ -656,20 +608,9 @@ private fun ReleaseCard(
                 text = release.body.trim(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (!expanded) {
-                AppButton(
-                    text = "Selengkapnya",
-                    onClick = {
-                        Feedback.tap()
-                        expanded = true
-                    },
-                    style = AppButtonStyle.Text,
-                    feedback = FeedbackKind.None
-                )
-            }
         }
 
         if (release.assets.isNotEmpty()) {
@@ -697,7 +638,7 @@ private fun ReleaseCard(
         } else {
             VGap(AppSpacing.sm)
             Text(
-                text = "Rilis ini tidak punya file lampiran.",
+                text = "Tanpa file lampiran",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -740,17 +681,19 @@ private fun AssetRow(
                         text = asset.name,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = buildString {
                             append(Format.bytes(asset.size))
                             append(" · ")
+                            append(if (asset.isApk) "APK" else "File")
+                            append(" · ")
                             append("${asset.downloadCount}x diunduh")
-                            if (statusText(active, downloaded, progress) != null) {
+                            if (statusText(active, downloaded, progress, asset.isApk) != null) {
                                 append(" · ")
-                                append(statusText(active, downloaded, progress))
+                                append(statusText(active, downloaded, progress, asset.isApk))
                             }
                         },
                         style = MaterialTheme.typography.labelMedium,
@@ -789,11 +732,11 @@ private fun AssetRow(
                 }
 
                 when {
-                    active -> AppIconButton(
-                        icon = Icons.Rounded.Close,
-                        contentDescription = "Batalkan unduhan",
-                        feedback = FeedbackKind.Error,
-                        onClick = onCancel
+                    active -> AppButton(
+                        text = "Batal",
+                        onClick = onCancel,
+                        style = AppButtonStyle.Tonal,
+                        feedback = FeedbackKind.Error
                     )
 
                     downloaded && asset.isApk -> {
@@ -810,18 +753,18 @@ private fun AssetRow(
                     }
 
                     downloaded -> AppButton(
-                        text = "Buka",
+                        text = "Bagikan",
                         onClick = onShare,
                         style = AppButtonStyle.Tonal,
                         icon = Icons.Rounded.Share,
                         feedback = FeedbackKind.None
                     )
 
-                    else -> AppIconButton(
-                        icon = Icons.Rounded.Download,
-                        contentDescription = "Unduh ${asset.name}",
-                        style = AppIconButtonStyle.Tonal,
-                        onClick = onDownload
+                    else -> AppButton(
+                        text = "Unduh",
+                        onClick = onDownload,
+                        style = AppButtonStyle.Tonal,
+                        icon = Icons.Rounded.Download
                     )
                 }
             }
@@ -841,9 +784,15 @@ private fun AssetRow(
     }
 }
 
-private fun statusText(active: Boolean, downloaded: Boolean, progress: Int?): String? = when {
+private fun statusText(
+    active: Boolean,
+    downloaded: Boolean,
+    progress: Int?,
+    isApk: Boolean
+): String? = when {
     active -> "Mengunduh ${progress ?: 0}%"
-    downloaded -> "Siap dipasang"
+    downloaded && isApk -> "Siap dipasang"
+    downloaded -> "Sudah diunduh"
     else -> null
 }
 
@@ -949,10 +898,10 @@ private fun RepoPickerSheet(
     viewModel: RepoViewModel,
     onDismiss: () -> Unit
 ) {
-    val userRepos by viewModel.userRepos.collectAsState()
-    val isReposLoading by viewModel.isReposLoading.collectAsState()
-    val isApplying by viewModel.isApplyingTarget.collectAsState()
-    val sheetError by viewModel.error.collectAsState()
+    val userRepos by viewModel.userRepos.collectAsStateWithLifecycle()
+    val isReposLoading by viewModel.isReposLoading.collectAsStateWithLifecycle()
+    val isApplying by viewModel.isApplyingTarget.collectAsStateWithLifecycle()
+    val sheetError by viewModel.error.collectAsStateWithLifecycle()
 
     var manual by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -981,19 +930,19 @@ private fun RepoPickerSheet(
     AppBottomSheet(
         onDismissRequest = onDismiss,
         title = "Pilih repo",
-        subtitle = "Rilis APK dibaca dari repo ini",
+        subtitle = "Aktif: ${current.fullName}",
         leadingIcon = Icons.Rounded.Folder
     ) {
         AppTextField(
             value = manual,
             onValueChange = { manual = it },
             modifier = Modifier.fillMaxWidth(),
-            label = "Owner/repo",
+            label = "Repo manual",
             placeholder = RepoTarget.Default.fullName,
             supportingText = if (manual.isNotBlank() && parsed == null) {
                 "Format: owner/repo atau tautan GitHub"
             } else {
-                "Contoh: ${RepoTarget.Default.fullName}"
+                null
             },
             isError = manual.isNotBlank() && parsed == null,
             leadingIcon = Icons.Rounded.Link
@@ -1004,7 +953,7 @@ private fun RepoPickerSheet(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             AppButton(
-                text = "Kembalikan bawaan",
+                text = "Bawaan",
                 onClick = {
                     Feedback.toggle(false)
                     viewModel.applyTarget(token, RepoTarget.Default)
@@ -1015,7 +964,7 @@ private fun RepoPickerSheet(
                 feedback = FeedbackKind.None
             )
             AppButton(
-                text = "Pakai",
+                text = "Pakai repo",
                 onClick = { parsed?.let { viewModel.applyTarget(token, it) } },
                 modifier = Modifier.weight(1f),
                 icon = Icons.Rounded.Check,
@@ -1025,7 +974,7 @@ private fun RepoPickerSheet(
         }
 
         if (history.isNotEmpty()) {
-            AppSectionHeader(title = "Riwayat", subtitle = "Repo yang pernah dibuka")
+            AppSectionHeader(title = "Terakhir dipakai")
             ChipRow {
                 history.forEach { item ->
                     AppOutlinedChip(
@@ -1038,9 +987,9 @@ private fun RepoPickerSheet(
         }
 
         AppSectionHeader(
-            title = "Repo dari token",
+            title = "Repo yang bisa diakses",
             subtitle = when {
-                reposFailed -> "Gagal memuat daftar repo"
+                reposFailed -> "Daftar repo gagal dimuat"
                 userRepos.isEmpty() -> "Memuat daftar repo…"
                 else -> "${userRepos.size} repo terbaru"
             },
@@ -1053,30 +1002,32 @@ private fun RepoPickerSheet(
             }
         )
 
-        // Pencarian repo: filter lokal (tanpa request jaringan baru) dari daftar
-        // yang sama dengan RepoViewModel, cocok nama repo case-insensitive.
-        AppTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = "Cari repo",
-            placeholder = "nama repo atau owner",
-            singleLine = true,
-            leadingIcon = Icons.Rounded.Search,
-            trailingIcon = if (query.isNotEmpty()) {
-                {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Bersihkan pencarian",
-                            modifier = Modifier.size(20.dp)
-                        )
+        if (userRepos.isNotEmpty()) {
+            // Pencarian repo: filter lokal (tanpa request jaringan baru) dari daftar
+            // yang sama dengan RepoViewModel, cocok nama repo case-insensitive.
+            AppTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = "Cari repo",
+                placeholder = "nama repo atau owner",
+                singleLine = true,
+                leadingIcon = Icons.Rounded.Search,
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Bersihkan pencarian",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
+                } else {
+                    null
                 }
-            } else {
-                null
-            }
-        )
+            )
+        }
 
         when {
             isReposLoading && userRepos.isEmpty() -> Column(
@@ -1086,7 +1037,7 @@ private fun RepoPickerSheet(
             }
 
             reposFailed && userRepos.isEmpty() -> ExpressiveEmptyState(
-                title = "Gagal memuat repo",
+                title = "Daftar repo gagal dimuat",
                 message = sheetError ?: "Tidak bisa mengambil daftar repo dari token. " +
                     "Periksa koneksi lalu coba lagi.",
                 polygon = AppPolygons.failure,
@@ -1132,7 +1083,7 @@ private fun RepoPickerSheet(
                         icon = Icons.Rounded.Search,
                         action = {
                             AppButton(
-                                text = "Bersihkan pencarian",
+                                text = "Hapus pencarian",
                                 onClick = { query = "" },
                                 style = AppButtonStyle.Tonal,
                                 feedback = FeedbackKind.None

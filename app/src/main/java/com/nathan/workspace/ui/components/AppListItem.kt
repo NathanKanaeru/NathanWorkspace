@@ -28,6 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,7 +46,7 @@ fun AppIconBadge(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-    size: Dp = 40.dp
+    size: Dp = 36.dp
 ) {
     Box(
         modifier = modifier
@@ -89,13 +94,13 @@ fun AppListRow(
                 .defaultMinSize(minHeight = 56.dp)
                 .padding(contentPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.compact)
         ) {
             if (leading != null) leading()
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleSmall,
                     color = if (enabled) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
@@ -126,7 +131,7 @@ fun AppListRow(
         }
         if (dividerAfter) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = if (leading != null) 72.dp else AppSpacing.md),
+                modifier = Modifier.padding(start = if (leading != null) 64.dp else AppSpacing.md),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
         }
@@ -147,7 +152,10 @@ fun AppSwitchRow(
     AppListRow(
         title = title,
         subtitle = subtitle,
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            role = Role.Switch
+            toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+        },
         leading = leading,
         enabled = enabled,
         onClick = if (enabled) {
@@ -208,8 +216,10 @@ fun AppKeyValueRow(
                 MaterialTheme.typography.bodyMedium
             },
             color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f)
         )
     }
 }

@@ -63,19 +63,11 @@ fun AppLoadingPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
     ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                strokeWidth = 2.dp
-            )
-        }
+        CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            color = MaterialTheme.colorScheme.primary,
+            strokeWidth = 2.dp
+        )
         Text(
             text = message,
             style = MaterialTheme.typography.labelLarge,
@@ -96,7 +88,7 @@ fun AppWavyProgress(
         progress = { progress.coerceIn(0f, 1f) },
         modifier = modifier
             .fillMaxWidth()
-            .height(12.dp),
+            .height(6.dp),
         color = color,
         trackColor = trackColor
     )
@@ -112,7 +104,7 @@ fun AppIndeterminateWavyProgress(
     LinearProgressIndicator(
         modifier = modifier
             .fillMaxWidth()
-            .height(12.dp),
+            .height(6.dp),
         color = color,
         trackColor = trackColor
     )

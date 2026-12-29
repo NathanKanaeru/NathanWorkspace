@@ -47,7 +47,7 @@ fun rememberRemoteAvatar(url: String): ImageBitmap? {
                 if (!file.exists() || file.length() == 0L) {
                     val request = Request.Builder()
                         .url(url)
-                        .header("User-Agent", "NathanWorkspace-Android/3.0")
+                        .header("User-Agent", "NathanWorkspace-Android/4.3")
                         .build()
                     val response = avatarClient.newCall(request).execute()
                     val body = response.body

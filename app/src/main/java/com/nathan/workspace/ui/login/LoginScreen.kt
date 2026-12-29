@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -55,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -105,7 +105,8 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
     val reducedMotion = LocalReducedMotion.current
     // Pola yang sama dengan MainScreen: layar lebar (landscape / tablet) pakai hero yang
     // lebih ringkas supaya tidak makan setengah layar.
-    val isWide = LocalConfiguration.current.screenWidthDp >= 600
+    val configuration = LocalConfiguration.current
+    val isWide = configuration.screenWidthDp >= 600 || configuration.screenHeightDp < 600
 
     LaunchedEffect(Unit) {
         val savedToken = appPrefs.getString("github_token", null)
@@ -122,14 +123,15 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
     val trimmedToken = token.trim()
     val formatLooksOk = trimmedToken.startsWith("ghp_") ||
         trimmedToken.startsWith("github_pat_")
-    val formatHint: String? = when {
-        error != null -> null // Error server mengambil tempat supportingText.
-        trimmedToken.isBlank() -> null
+    val formatHint: String = when {
+        error != null -> error.orEmpty()
+        trimmedToken.isBlank() -> "ghp_… atau github_pat_…"
         formatLooksOk -> "Format token terlihat benar"
-        else -> "Token biasanya diawali ghp_ atau github_pat_"
+        else -> "Biasanya diawali ghp_ atau github_pat_"
     }
 
-    val submit: () -> Unit = {
+    val submit: () -> Unit = submit@{
+        if (isLoading) return@submit
         val value = token.trim()
         if (value.isBlank()) {
             error = "Token tidak boleh kosong"
@@ -171,53 +173,43 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
 
-    val heroSize = if (isWide) 96.dp else 128.dp
-    val heroIconSize = if (isWide) 44.dp else 56.dp
+    val heroSize = 64.dp
+    val heroIconSize = 34.dp
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 560.dp)
+                .widthIn(max = 480.dp)
                 .safeDrawingPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(
                     horizontal = AppSpacing.lg,
-                    vertical = if (isWide) AppSpacing.sm else AppSpacing.lg
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally
+                    vertical = AppSpacing.md
+                )
         ) {
-            Spacer(Modifier.height(if (isWide) AppSpacing.xs else AppSpacing.lg))
+            Spacer(Modifier.height(AppSpacing.sm))
 
-            // 0 — Hero: logo lebih besar dengan cincin + glow halus dari warna aksen.
             StaggerItem(index = 0, entered = entered, reducedMotion = reducedMotion) {
-                Box(
-                    modifier = Modifier.size(heroSize + AppSpacing.lg),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.compact)
                 ) {
                     Box(
                         modifier = Modifier
-                            .matchParentSize()
-                            .clip(CircleShape)
+                            .size(heroSize)
+                            .clip(AppShapeTokens.hero)
                             .background(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                                CircleShape
-                            )
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                CircleShape
-                            )
-                    )
-                    MorphShape(
-                        polygon = AppPolygons.idle,
-                        modifier = Modifier.size(heroSize),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.primaryContainer,
+                                AppShapeTokens.hero
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -227,46 +219,41 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
                             modifier = Modifier.size(heroIconSize)
                         )
                     }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Nathan Workspace",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Workflow, rilis, dan remote desktop GitHub.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            VGap(if (isWide) AppSpacing.sm else AppSpacing.md)
+            Spacer(Modifier.height(AppSpacing.lg))
 
-            // 1 — Judul.
-            StaggerItem(index = 1, entered = entered, reducedMotion = reducedMotion) {
-                Text(
-                    text = "Nathan Workspace",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-            }
-            VGap(AppSpacing.xs)
-
-            // 2 — Subtitle.
-            StaggerItem(index = 2, entered = entered, reducedMotion = reducedMotion) {
-                Text(
-                    text = "Kendalikan workflow, rilis, dan remote desktop GitHub dari satu tempat.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Spacer(Modifier.height(if (isWide) AppSpacing.md else AppSpacing.lg))
-
-            // 3 — Kartu masuk.
+            // Kartu masuk.
             StaggerItem(index = 3, entered = entered, reducedMotion = reducedMotion) {
                 AppCard(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentPadding = PaddingValues(AppSpacing.md)
                 ) {
                     Text(
-                        text = "Masuk dengan token",
+                        text = "Masuk",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    VGap(AppSpacing.sm)
+                    VGap(AppSpacing.xs)
+                    Text(
+                        text = "Gunakan Personal Access Token GitHub.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    VGap(AppSpacing.compact)
                     AppSecureField(
                         value = token,
                         onValueChange = {
@@ -274,7 +261,7 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
                             if (error != null) error = null
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        label = "Personal Access Token",
+                        label = "Token GitHub",
                         placeholder = "ghp_…",
                         supportingText = formatHint,
                         isError = error != null,
@@ -299,6 +286,9 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
                                 if (pasted.isNotBlank()) {
                                     token = pasted
                                     error = null
+                                } else {
+                                    error = "Clipboard kosong atau bukan teks"
+                                    Feedback.error()
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -307,7 +297,7 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
                             enabled = !isLoading
                         )
                         AppButton(
-                            text = "Bersihkan",
+                            text = "Hapus",
                             onClick = {
                                 token = ""
                                 error = null
@@ -317,37 +307,6 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
                             icon = Icons.Rounded.Clear,
                             enabled = !isLoading && token.isNotEmpty()
                         )
-                    }
-                    if (error != null) {
-                        VGap(AppSpacing.sm)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(AppShapeTokens.card)
-                                .background(
-                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
-                                    AppShapeTokens.card
-                                )
-                                .padding(AppSpacing.md),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ErrorOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = error.orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = { submit() }) {
-                                Text(text = "Coba lagi")
-                            }
-                        }
                     }
                     VGap(AppSpacing.md)
                     AppButton(
@@ -359,7 +318,7 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
                     )
                     VGap(AppSpacing.sm)
                     Text(
-                        text = "Izin yang dibutuhkan:",
+                        text = "Scope",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -382,38 +341,40 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
                         )
                     }
                     VGap(AppSpacing.xs)
-                    TextButton(
-                        onClick = {
-                            AppIntents.openUrl(
-                                context,
-                                "https://github.com/settings/tokens/new?scopes=repo,workflow&description=Nathan%20Workspace"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                AppIntents.openUrl(
+                                    context,
+                                    "https://github.com/settings/tokens/new?scopes=repo,workflow&description=Nathan%20Workspace"
+                                )
+                            }
+                        ) {
+                            Text(
+                                text = "Buat token",
+                                style = MaterialTheme.typography.labelLarge
                             )
                         }
-                    ) {
-                        Text(
-                            text = "Buat token baru di GitHub",
-                            style = MaterialTheme.typography.labelLarge,
-                            textDecoration = TextDecoration.Underline
-                        )
-                    }
-                    TextButton(
-                        onClick = { showSteps = !showSteps },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = if (showSteps) {
-                                Icons.Rounded.ExpandLess
-                            } else {
-                                Icons.Rounded.ExpandMore
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        HGap(AppSpacing.xs)
-                        Text(
-                            text = "Cara membuat token",
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        TextButton(onClick = { showSteps = !showSteps }) {
+                            Text(
+                                text = "Panduan",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            HGap(AppSpacing.xs)
+                            Icon(
+                                imageVector = if (showSteps) {
+                                    Icons.Rounded.ExpandLess
+                                } else {
+                                    Icons.Rounded.ExpandMore
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                     val stepsDuration = if (reducedMotion) 0 else AppMotion.Medium2
                     AnimatedVisibility(
@@ -436,54 +397,41 @@ fun LoginScreen(onAuthenticated: () -> Unit) {
                             VGap(AppSpacing.xs)
                             StepRow(
                                 number = "1",
-                                text = "Buka github.com/settings/tokens di browser."
+                                text = "Buka github.com/settings/tokens."
                             )
                             StepRow(
                                 number = "2",
-                                text = "Ketuk Generate new token, lalu pilih jenis token."
+                                text = "Pilih Generate new token."
                             )
                             StepRow(
                                 number = "3",
-                                text = "Centang scope repo, workflow, dan read:user, lalu salin tokennya."
+                                text = "Centang repo, workflow, read:user. Salin tokennya."
                             )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(if (isWide) AppSpacing.md else AppSpacing.lg))
+            Spacer(Modifier.height(AppSpacing.md))
 
-            // 4 — Fitur + baris keamanan.
             StaggerItem(index = 4, entered = entered, reducedMotion = reducedMotion) {
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
                 ) {
-                    FeatureRow(Icons.Rounded.PlayCircle, "Jalankan workflow dan baca lognya langsung dari HP")
-                    FeatureRow(Icons.Rounded.Download, "Pantau rilis repo dan pasang APK terbaru")
-                    FeatureRow(Icons.Rounded.Language, "Remote desktop Chrome di dalam aplikasi")
-                    VGap(AppSpacing.sm)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(
-                            AppSpacing.sm,
-                            Alignment.CenterHorizontally
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shield,
-                            contentDescription = null,
-                            tint = AppStatus.success,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Token hanya tersimpan di perangkat ini dan hanya dikirim ke api.github.com.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = AppStatus.success,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Token tersimpan di perangkat dan hanya dikirim ke api.github.com.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
@@ -519,8 +467,8 @@ private fun StaggerItem(
     reducedMotion: Boolean,
     content: @Composable () -> Unit
 ) {
-    val delay = if (reducedMotion) 0 else (index * 60).coerceAtMost(300)
-    val duration = if (reducedMotion) 0 else AppMotion.Medium3
+    val delay = if (reducedMotion) 0 else (index * 40).coerceAtMost(160)
+    val duration = if (reducedMotion) 0 else AppMotion.Medium1
     AnimatedVisibility(
         visible = entered,
         enter = fadeIn(
@@ -540,17 +488,17 @@ private fun mapLoginError(raw: String?): String {
     val msg = raw.orEmpty()
     return when {
         msg.contains("Token tidak valid") ->
-            "Token tidak valid atau sudah dicadangkan"
+            "Token tidak valid atau sudah kedaluwarsa"
         msg.contains("Terlalu banyak") || msg.contains("429") ->
             "Terlalu banyak permintaan ke GitHub. Coba lagi beberapa saat lagi."
         msg.contains("Akses ditolak") ->
-            "Token kurang izin (butuh repo, workflow, read:user)"
+            "Token kurang izin: repo, workflow, read:user."
         msg.contains("Gagal terhubung") ||
             msg.contains("Unable to resolve host") ||
             msg.contains("UnknownHost") ||
             msg.contains("Network is unreachable") ||
             msg.contains("Failed to connect") ->
-            "Tidak ada koneksi. Periksa jaringan lalu coba lagi."
+            "Tidak ada koneksi. Coba lagi."
         msg.isBlank() -> "Gagal memvalidasi token"
         else -> msg
     }

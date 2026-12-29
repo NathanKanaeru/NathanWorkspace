@@ -75,7 +75,7 @@ fun StatTile(
         modifier = modifier
             .clip(AppShapeTokens.card)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, AppShapeTokens.card)
-            .padding(AppSpacing.md),
+            .padding(AppSpacing.compact),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)
     ) {
         Row(
@@ -89,20 +89,20 @@ fun StatTile(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
         if (animatedValue != null) {
             AnimatedCount(
                 value = animatedValue,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
         } else {
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

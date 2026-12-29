@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -114,14 +117,14 @@ fun WorkflowScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val runs by viewModel.runs.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val isTriggering by viewModel.isTriggering.collectAsState()
-    val isRerunning by viewModel.isRerunning.collectAsState()
-    val rerunEvent by viewModel.rerunEvent.collectAsState()
-    val errorMessage by viewModel.error.collectAsState()
-    val triggerEvent by viewModel.triggerEvent.collectAsState()
+    val runs by viewModel.runs.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val isTriggering by viewModel.isTriggering.collectAsStateWithLifecycle()
+    val isRerunning by viewModel.isRerunning.collectAsStateWithLifecycle()
+    val rerunEvent by viewModel.rerunEvent.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.error.collectAsStateWithLifecycle()
+    val triggerEvent by viewModel.triggerEvent.collectAsStateWithLifecycle()
     val reducedMotion = LocalReducedMotion.current
 
     var showCodeSheet by rememberSaveable { mutableStateOf(false) }
@@ -148,7 +151,8 @@ fun WorkflowScreen(
     // Statistik dari run yang sudah dimuat — tanpa request tambahan.
     val successCount = runs.count { it.conclusion == "success" }
     val failedCount = runs.count {
-        it.status == "completed" && it.conclusion != null && it.conclusion != "success"
+        it.status == "completed" && it.conclusion != null &&
+            it.conclusion != "success" && it.conclusion != "cancelled"
     }
     val activeCount = runs.count { it.isActive }
     val finishedCount = successCount + failedCount
@@ -163,7 +167,8 @@ fun WorkflowScreen(
                 RunFilter.Berjalan -> run.isActive
                 RunFilter.Sukses -> run.conclusion == "success"
                 RunFilter.Gagal -> run.status == "completed" &&
-                    (run.conclusion == "failure" || run.conclusion == "timed_out")
+                    run.conclusion != null && run.conclusion != "success" &&
+                    run.conclusion != "cancelled"
                 RunFilter.Dibatalkan -> run.conclusion == "cancelled"
             }
             val matchesQuery = query.isEmpty() ||
@@ -270,12 +275,12 @@ fun WorkflowScreen(
                 .fillMaxSize()
                 .then(scrollModifier),
             contentPadding = PaddingValues(
-                start = AppSpacing.lg,
-                end = AppSpacing.lg,
+                start = AppSpacing.md,
+                end = AppSpacing.md,
                 top = inner.calculateTopPadding() + AppSpacing.sm,
-                bottom = inner.calculateBottomPadding() + AppSpacing.xl
+                bottom = inner.calculateBottomPadding() + AppSpacing.lg
             ),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.compact)
         ) {
             if (isLoading && runs.isEmpty()) {
                 items(3) {
@@ -313,77 +318,34 @@ fun WorkflowScreen(
 
             if (runs.isNotEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    AppCard(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentPadding = PaddingValues(
+                            horizontal = AppSpacing.md,
+                            vertical = AppSpacing.compact
+                        )
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
                         ) {
-                            StatTile(
-                                label = "Total",
-                                value = runs.size.toString(),
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.History,
-                                animatedValue = runs.size
+                            Text(
+                                text = "${runs.size} run",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            StatTile(
-                                label = "Sukses",
-                                value = successCount.toString(),
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Check,
-                                accent = AppStatus.success,
-                                animatedValue = successCount
+                            Text(
+                                text = "$successRate% sukses",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = AppStatus.success
                             )
-                            StatTile(
-                                label = "Gagal",
-                                value = failedCount.toString(),
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Close,
-                                accent = AppStatus.failure,
-                                animatedValue = failedCount
+                            Text(
+                                text = if (activeCount > 0) "$activeCount berjalan" else "$failedCount gagal",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
                             )
-                            StatTile(
-                                label = "Berjalan",
-                                value = activeCount.toString(),
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Schedule,
-                                accent = AppStatus.running,
-                                animatedValue = activeCount
-                            )
-                        }
-                        AppCard(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentPadding = PaddingValues(
-                                horizontal = AppSpacing.md,
-                                vertical = AppSpacing.sm
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)
-                            ) {
-                                Text(
-                                    text = "Tingkat keberhasilan",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                AnimatedCount(
-                                    value = successRate,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "%",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "($successCount dari $finishedCount selesai)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
                     }
                 }
@@ -402,42 +364,45 @@ fun WorkflowScreen(
             }
 
             item {
-                AppCard(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    contentPadding = PaddingValues(AppSpacing.md)
-                ) {
-                    AppButton(
-                        text = "Jalankan workflow",
-                        onClick = { showCodeSheet = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Rounded.PlayArrow,
-                        loading = isTriggering
-                    )
-                    VGap(AppSpacing.sm)
-                    Text(
-                        text = "Tempel kode akses CRD satu baris, lalu jalankan. Kode dikirim sebagai input workflow `student_code`.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            item {
                 AppTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = "Cari run…",
                     leadingIcon = Icons.Rounded.Search,
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            AppIconButton(
+                                icon = Icons.Rounded.Close,
+                                contentDescription = "Hapus pencarian",
+                                onClick = { searchQuery = "" },
+                                modifier = Modifier.size(48.dp)
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     singleLine = true
                 )
             }
 
             item {
-                ChipRow {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                ) {
                     for (filter in RunFilter.entries) {
+                        val count = when (filter) {
+                            RunFilter.Semua -> runs.size
+                            RunFilter.Berjalan -> activeCount
+                            RunFilter.Sukses -> successCount
+                            RunFilter.Gagal -> failedCount
+                            RunFilter.Dibatalkan -> runs.count { it.conclusion == "cancelled" }
+                        }
                         AppChip(
-                            label = filter.label,
+                            label = "${filter.label} $count",
                             selected = selectedFilter == filter,
                             onClick = { selectedFilter = filter }
                         )
@@ -448,16 +413,7 @@ fun WorkflowScreen(
             item {
                 AppSectionHeader(
                     title = "Riwayat",
-                    subtitle = "${filteredRuns.size} dari ${runs.size} run",
-                    action = {
-                        AppIconButton(
-                            icon = Icons.Rounded.History,
-                            contentDescription = "Segarkan",
-                            style = AppIconButtonStyle.Tonal,
-                            onClick = { viewModel.refreshRuns(token) },
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
+                    subtitle = "${filteredRuns.size} dari ${runs.size} run"
                 )
             }
 
@@ -467,14 +423,7 @@ fun WorkflowScreen(
                         title = "Belum ada run",
                         message = "Jalankan workflow pertama untuk melihat riwayatnya di sini.",
                         polygon = AppPolygons.idle,
-                        icon = Icons.Rounded.Bolt,
-                        action = {
-                            AppButton(
-                                text = "Jalankan sekarang",
-                                onClick = { showCodeSheet = true },
-                                icon = Icons.Rounded.PlayArrow
-                            )
-                        }
+                        icon = Icons.Rounded.Bolt
                     )
                 }
             } else if (filteredRuns.isEmpty() && !isLoading) {
@@ -498,33 +447,14 @@ fun WorkflowScreen(
                     )
                 }
             } else {
-                itemsIndexed(filteredRuns, key = { _, run -> run.id }) { index, run ->
-                    val delay = if (reducedMotion) 0 else (index * 60).coerceAtMost(450)
-                    val duration = if (reducedMotion) 0 else AppMotion.Medium3
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(
-                            animationSpec = AppMotion.value(
-                                durationMillis = duration,
-                                delayMillis = delay
-                            )
-                        ) + slideInVertically(
-                            initialOffsetY = { it / 4 },
-                            animationSpec = AppMotion.value(
-                                durationMillis = duration,
-                                delayMillis = delay
-                            )
-                        ),
-                        exit = ExitTransition.None,
-                        modifier = Modifier.animateItem()
-                    ) {
-                        RunCard(
-                            run = run,
-                            onOpen = { logsRunId = run.id },
-                            onManage = { manageRunId = run.id },
-                            onOpenInBrowser = { AppIntents.openUrl(context, run.htmlUrl) }
-                        )
-                    }
+                itemsIndexed(filteredRuns, key = { _, run -> run.id }) { _, run ->
+                    RunCard(
+                        run = run,
+                        modifier = Modifier.animateItem(),
+                        onOpen = { logsRunId = run.id },
+                        onManage = { manageRunId = run.id },
+                        onOpenInBrowser = { AppIntents.openUrl(context, run.htmlUrl) }
+                    )
                 }
             }
         }
@@ -806,7 +736,7 @@ private fun HeroRunCard(
                         modifier = Modifier.size(24.dp)
                     )
                 },
-                modifier = Modifier.size(52.dp)
+                modifier = Modifier.size(44.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -815,7 +745,7 @@ private fun HeroRunCard(
                         isActive -> "Run #${run.runNumber} berjalan"
                         else -> "Run #${run.runNumber}"
                     },
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -836,13 +766,11 @@ private fun HeroRunCard(
         }
 
         if (isActive) {
-            VGap(AppSpacing.md)
+            VGap(AppSpacing.compact)
             AppIndeterminateWavyProgress()
-            VGap(AppSpacing.sm)
-            LivePill(label = "Berjalan sekarang", accent = AppStatus.running)
         }
 
-        VGap(AppSpacing.md)
+        VGap(AppSpacing.compact)
 
         if (run == null) {
             AppButton(
@@ -888,6 +816,14 @@ private fun HeroRunCard(
                     )
                 }
             }
+            VGap(AppSpacing.sm)
+            AppButton(
+                text = "Jalankan workflow",
+                onClick = onStart,
+                modifier = Modifier.fillMaxWidth(),
+                style = AppButtonStyle.Tonal,
+                icon = Icons.Rounded.PlayArrow
+            )
         }
     }
 }
@@ -904,7 +840,7 @@ private fun RunCard(
     AppCard(
         modifier = modifier,
         onClick = onOpen,
-        contentPadding = PaddingValues(AppSpacing.md)
+        contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.compact)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -913,12 +849,12 @@ private fun RunCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Run #${run.runNumber}",
+                    text = "#${run.runNumber} · ${run.displayTitle.ifBlank { run.headBranch.ifBlank { "workflow_dispatch" } }}",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = run.displayTitle.ifBlank { run.headBranch.ifBlank { "workflow_dispatch" } },
+                    text = run.headBranch.ifBlank { "workflow_dispatch" },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -944,12 +880,6 @@ private fun RunCard(
                 icon = Icons.AutoMirrored.Rounded.OpenInNew,
                 contentDescription = "Buka di GitHub",
                 onClick = onOpenInBrowser,
-                modifier = Modifier.size(48.dp)
-            )
-            AppIconButton(
-                icon = Icons.Rounded.Terminal,
-                contentDescription = "Lihat log",
-                onClick = onOpen,
                 modifier = Modifier.size(48.dp)
             )
             AppIconButton(
@@ -981,12 +911,12 @@ private fun CodeSheet(
             onValueChange = onCodeChange,
             modifier = Modifier.fillMaxWidth(),
             label = "Kode akses CRD",
-            placeholder = "Tempel kode akses komputer di sini…",
-            supportingText = "Kode ini dikirim ke workflow sebagai input `student_code`.",
+            placeholder = "Tempel kode akses…",
+            supportingText = "Dikirim sebagai input `student_code`.",
             enabled = !isTriggering,
             singleLine = false,
-            minLines = 4,
-            maxLines = 8,
+            minLines = 2,
+            maxLines = 4,
             textStyle = MaterialTheme.typography.bodyMedium
         )
         Row(
@@ -1007,7 +937,7 @@ private fun CodeSheet(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Rounded.PlayArrow,
                 loading = isTriggering,
-                enabled = code.isNotBlank()
+                enabled = code.trim().isNotEmpty()
             )
         }
     }
@@ -1115,11 +1045,11 @@ private fun JobsSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val jobs by viewModel.jobs.collectAsState()
-    val jobsLoading by viewModel.jobsLoading.collectAsState()
-    val jobsError by viewModel.jobsError.collectAsState()
-    val jobLogs by viewModel.jobLogs.collectAsState()
-    val jobLogsLoading by viewModel.jobLogsLoading.collectAsState()
+    val jobs by viewModel.jobs.collectAsStateWithLifecycle()
+    val jobsLoading by viewModel.jobsLoading.collectAsStateWithLifecycle()
+    val jobsError by viewModel.jobsError.collectAsStateWithLifecycle()
+    val jobLogs by viewModel.jobLogs.collectAsStateWithLifecycle()
+    val jobLogsLoading by viewModel.jobLogsLoading.collectAsStateWithLifecycle()
     var expandedJobId by remember(run.id) { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(run.id) {

@@ -19,8 +19,8 @@ android {
         applicationId = "com.nathan.workspace"
         minSdk = 29
         targetSdk = 36
-        versionCode = 15
-        versionName = "4.2"
+        versionCode = 16
+        versionName = "4.3"
     }
 
     signingConfigs {
@@ -34,10 +34,13 @@ android {
 
     buildTypes {
         getByName("debug") {
+            // Debug tetap debuggable; APK ringan untuk dibagikan adalah assembleRelease
+            // (R8 membuang ribuan ikon material-icons-extended yang tidak dipakai).
             signingConfig = signingConfigs.getByName("release")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
@@ -69,7 +72,7 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
-    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)

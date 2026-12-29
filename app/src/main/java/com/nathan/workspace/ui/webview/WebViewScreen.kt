@@ -17,6 +17,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,9 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
@@ -60,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -152,10 +157,17 @@ fun WebViewScreen(
     val fullscreen = WebViewSettings.fullscreen
     val shortcutBarVisible = WebViewSettings.shortcutBarVisible
 
+    BackHandler(enabled = fullscreen || holder.canGoBack) {
+        when {
+            fullscreen -> WebViewSettings.updateFullscreen(false)
+            holder.canGoBack -> holder.webView?.goBack()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .background(MaterialTheme.colorScheme.background)
             // Saat layar penuh, status bar tetap tampil dan tombol keluar yang
             // menanggung padding status bar-nya sendiri.
             .then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
@@ -200,6 +212,15 @@ fun WebViewScreen(
                 }
             )
 
+            if (holder.isLoading) {
+                AppWavyProgress(
+                    progress = holder.progress.coerceIn(0, 100) / 100f,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                )
+            }
+
             // Overlay error: kartu di tengah saat halaman gagal dimuat. WebView di
             // belakangnya tetap hidup — "Coba lagi" hanya me-reload, bukan membuat ulang.
             val loadError = holder.loadError
@@ -207,7 +228,7 @@ fun WebViewScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(AppSpacing.lg),
+                        .padding(AppSpacing.md),
                     contentAlignment = Alignment.Center
                 ) {
                     AppCard(
@@ -220,7 +241,7 @@ fun WebViewScreen(
                             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = Icons.Rounded.CloudOff,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(28.dp)
@@ -286,7 +307,7 @@ fun WebViewScreen(
             )
         }
 
-        if (!fullscreen && shortcutBarVisible) {
+        if (shortcutBarVisible) {
             ShortcutBar(webView = webView)
         }
     }
@@ -341,7 +362,7 @@ private fun BookmarkRow(
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.xs),
+            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -405,7 +426,7 @@ private fun BookmarkChip(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 180.dp)
+            modifier = Modifier.widthIn(max = 210.dp)
         )
         Box(
             modifier = Modifier
@@ -440,12 +461,9 @@ private fun WebToolbar(
     var menuExpanded by remember { mutableStateOf(false) }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = AppShapeTokens.card,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm)
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(vertical = AppSpacing.xs)) {
+        Column(modifier = Modifier.padding(horizontal = AppSpacing.xs, vertical = AppSpacing.xs)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -457,20 +475,9 @@ private fun WebToolbar(
                     onClick = { holder.webView?.goBack() }
                 )
                 AppIconButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = "Maju",
-                    enabled = holder.canGoForward,
-                    onClick = { holder.webView?.goForward() }
-                )
-                AppIconButton(
                     icon = if (holder.isLoading) Icons.Rounded.Close else Icons.Rounded.Refresh,
                     contentDescription = if (holder.isLoading) "Hentikan" else "Muat ulang",
                     onClick = onReload
-                )
-                AppIconButton(
-                    icon = Icons.Rounded.Home,
-                    contentDescription = "Beranda CRD",
-                    onClick = onHome
                 )
                 Box(modifier = Modifier.weight(1f)) {
                     Column(
@@ -508,14 +515,8 @@ private fun WebToolbar(
                 AppIconButton(
                     icon = Icons.Rounded.Keyboard,
                     contentDescription = "Tampilkan keyboard",
-                    style = AppIconButtonStyle.Tonal,
                     feedback = FeedbackKind.None,
                     onClick = onShowKeyboard
-                )
-                AppIconButton(
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = "Buka di browser",
-                    onClick = onOpenExternal
                 )
                 // Menu overflow: mode desktop, layar penuh, zoom, bar pintasan,
                 // muat ulang, buka di browser. Semua item menutup menu saat diketuk.
@@ -529,6 +530,21 @@ private fun WebToolbar(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Maju") },
+                            enabled = holder.canGoForward,
+                            onClick = {
+                                menuExpanded = false
+                                holder.webView?.goForward()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Beranda CRD") },
+                            onClick = {
+                                menuExpanded = false
+                                onHome()
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Mode desktop") },
                             onClick = {
@@ -585,13 +601,6 @@ private fun WebToolbar(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Muat ulang") },
-                            onClick = {
-                                menuExpanded = false
-                                onReload()
-                            }
-                        )
-                        DropdownMenuItem(
                             text = { Text("Buka di browser") },
                             onClick = {
                                 menuExpanded = false
@@ -602,14 +611,6 @@ private fun WebToolbar(
                 }
             }
 
-            if (holder.isLoading) {
-                AppWavyProgress(
-                    progress = holder.progress.coerceIn(0, 100) / 100f,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs)
-                )
-            }
         }
     }
 }
@@ -626,6 +627,7 @@ private fun WebToolbar(
 @Composable
 private fun ShortcutBar(webView: WebView?) {
     var stickyMeta by remember { mutableStateOf(0) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
 
     // Kirim satu keycode dengan modifier sticky yang sedang terkunci, lalu lepas
     // semua modifier supaya ketukan berikutnya kembali polos.
@@ -678,7 +680,19 @@ private fun ShortcutBar(webView: WebView?) {
                         active = stickyMeta and KeyEvent.META_META_ON != 0,
                         onClick = { toggleMeta(KeyEvent.META_META_ON) }
                     )
+                    KeyChip(label = "Esc", onClick = { kirim(KeyEvent.KEYCODE_ESCAPE) })
                     Spacer(modifier = Modifier.weight(1f))
+                    AppIconButton(
+                        icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (expanded) "Ringkas bar pintasan" else "Perluas bar pintasan",
+                        onClick = { expanded = !expanded }
+                    )
+                }
+                if (expanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                ) {
                     KeyChip(
                         label = "Ctrl+Alt+Del",
                         onClick = {
@@ -691,6 +705,8 @@ private fun ShortcutBar(webView: WebView?) {
                             )
                         }
                     )
+                    KeyChip(label = "Tab", onClick = { kirim(KeyEvent.KEYCODE_TAB) })
+                    KeyChip(label = "Enter", onClick = { kirim(KeyEvent.KEYCODE_ENTER) })
                     KeyChip(
                         label = "Alt+Tab",
                         onClick = {
@@ -724,6 +740,7 @@ private fun ShortcutBar(webView: WebView?) {
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -742,13 +759,13 @@ private fun KeyChip(
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        shape = FullPillShape,
+        shape = AppShapeTokens.nestedCard,
         modifier = Modifier
-            .height(40.dp)
-            .appClickable(onClick = onClick, shape = FullPillShape, feedback = FeedbackKind.Tap)
+            .height(44.dp)
+            .appClickable(onClick = onClick, shape = AppShapeTokens.nestedCard, feedback = FeedbackKind.Tap)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(

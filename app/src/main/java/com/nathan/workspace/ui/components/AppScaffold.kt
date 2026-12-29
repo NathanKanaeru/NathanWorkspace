@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -41,7 +40,7 @@ fun AppTopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
         containerColor = MaterialTheme.colorScheme.surface,
-        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -58,22 +57,13 @@ fun AppTopBar(
             }
         }
     }
-    if (scrollBehavior != null) {
-        LargeTopAppBar(
-            title = titleContent,
-            modifier = modifier,
-            actions = actions ?: {},
-            colors = colors,
-            scrollBehavior = scrollBehavior
-        )
-    } else {
-        TopAppBar(
-            title = titleContent,
-            modifier = modifier,
-            actions = actions ?: {},
-            colors = colors
-        )
-    }
+    TopAppBar(
+        title = titleContent,
+        modifier = modifier,
+        actions = actions ?: {},
+        colors = colors,
+        scrollBehavior = scrollBehavior
+    )
 }
 
 /**
@@ -95,7 +85,7 @@ fun AppScreenScaffold(
     onRefresh: (() -> Unit)? = null,
     isRefreshing: Boolean = false,
     collapseOnScroll: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    containerColor: Color = MaterialTheme.colorScheme.background,
     topBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues, Modifier) -> Unit
 ) {
@@ -154,7 +144,7 @@ fun AppContentSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 16.dp),
         content = { content() }
     )
 }
@@ -175,7 +165,7 @@ fun AppFab(
         modifier = modifier.size(56.dp),
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = com.nathan.workspace.ui.theme.AppShapeTokens.hero
+        shape = com.nathan.workspace.ui.theme.AppShapeTokens.card
     ) {
         Icon(imageVector = icon, contentDescription = contentDescription)
     }

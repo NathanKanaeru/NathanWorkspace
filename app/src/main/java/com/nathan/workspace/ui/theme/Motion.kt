@@ -26,12 +26,12 @@ object AppMotion {
     const val Short2 = 100
     const val Short3 = 150
     const val Short4 = 200
-    const val Medium1 = 250
-    const val Medium2 = 300
-    const val Medium3 = 350
-    const val Medium4 = 400
-    const val Long1 = 450
-    const val Long2 = 500
+    const val Medium1 = 220
+    const val Medium2 = 260
+    const val Medium3 = 300
+    const val Medium4 = 320
+    const val Long1 = 360
+    const val Long2 = 400
 
     val Standard: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val StandardDecelerate: Easing = CubicBezierEasing(0f, 0f, 0f, 1f)
@@ -41,7 +41,7 @@ object AppMotion {
     val EmphasizedAccelerate: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
     /** Spatial: anything that changes bounds, position or shape. */
-    fun <T> spatial(dampingRatio: Float = 0.75f, stiffness: Float = 380f): FiniteAnimationSpec<T> =
+    fun <T> spatial(dampingRatio: Float = 0.85f, stiffness: Float = 520f): FiniteAnimationSpec<T> =
         spring(dampingRatio = dampingRatio, stiffness = stiffness)
 
     /** Effects: colour, alpha, elevation — must never overshoot. */
@@ -72,7 +72,7 @@ fun rememberSystemReducedMotion(): Boolean {
 
 /** Spatial spec with a reduced-motion twin. */
 @Composable
-fun <T> motionSpatial(dampingRatio: Float = 0.75f, stiffness: Float = 380f): FiniteAnimationSpec<T> =
+fun <T> motionSpatial(dampingRatio: Float = 0.85f, stiffness: Float = 520f): FiniteAnimationSpec<T> =
     if (LocalReducedMotion.current) snap() else AppMotion.spatial(dampingRatio, stiffness)
 
 /** Effects spec with a reduced-motion twin. */

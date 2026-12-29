@@ -31,13 +31,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,13 +130,14 @@ fun MainScreen() {
     }
 
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.Workflow.ordinal) }
-    val useRail = LocalConfiguration.current.screenWidthDp >= 600
+    val configuration = LocalConfiguration.current
+    val useRail = configuration.screenWidthDp >= 600 && configuration.screenHeightDp >= 480
     // Layar penuh Web: sembunyikan navigasi aplikasi selama WebView fullscreen.
     val webFullscreen = selectedTab == AppTab.Web.ordinal && WebViewSettings.fullscreen
     val reducedMotion = LocalReducedMotion.current
 
     // Jumlah run yang sedang berjalan — badge angka di tab Workflow.
-    val workflowRuns by workflowViewModel.runs.collectAsState()
+    val workflowRuns by workflowViewModel.runs.collectAsStateWithLifecycle()
     val activeRunCount = workflowRuns.count {
         it.status == "in_progress" || it.status == "queued" || it.status == "waiting"
     }
@@ -167,7 +171,7 @@ fun MainScreen() {
     }
 
     // Run yang selesai: suara + snackbar, di layar mana pun.
-    val completed by workflowViewModel.completedEvent.collectAsState()
+    val completed by workflowViewModel.completedEvent.collectAsStateWithLifecycle()
     LaunchedEffect(completed) {
         val event = completed ?: return@LaunchedEffect
         if (event.success) Feedback.confirm() else Feedback.error()
@@ -191,14 +195,14 @@ fun MainScreen() {
             targetState = selectedTab,
             transitionSpec = {
                 val forward = targetState > initialState
-                val enterDuration = if (reducedMotion) 0 else AppMotion.Medium3
-                val exitDuration = if (reducedMotion) 0 else AppMotion.Short4
+                val enterDuration = if (reducedMotion) 0 else AppMotion.Medium1
+                val exitDuration = if (reducedMotion) 0 else AppMotion.Short3
                 val enter = slideInHorizontally(
                     animationSpec = tween(enterDuration, easing = AppMotion.EmphasizedDecelerate)
-                ) { width -> if (forward) width / 8 else -width / 8 } + fadeIn(tween(enterDuration))
+                ) { width -> if (forward) width / 16 else -width / 16 } + fadeIn(tween(enterDuration))
                 val exit = slideOutHorizontally(
                     animationSpec = tween(exitDuration, easing = AppMotion.EmphasizedAccelerate)
-                ) { width -> if (forward) -width / 8 else width / 8 } + fadeOut(tween(exitDuration))
+                ) { width -> if (forward) -width / 16 else width / 16 } + fadeOut(tween(exitDuration))
                 enter togetherWith exit
             },
             label = "tabContent"
@@ -236,7 +240,7 @@ fun MainScreen() {
         } else {
             Row(modifier = Modifier.fillMaxSize()) {
                 NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Spacer(Modifier.height(AppSpacing.md))
                     AppTab.entries.forEachIndexed { index, tab ->
@@ -256,7 +260,14 @@ fun MainScreen() {
                                     badgeCount = if (tab == AppTab.Workflow) activeRunCount else 0
                                 )
                             },
-                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) }
+                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         )
                     }
                 }
@@ -269,7 +280,7 @@ fun MainScreen() {
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f)) { content() }
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     AppTab.entries.forEachIndexed { index, tab ->
                         val selected = selectedTab == index
                         NavigationBarItem(
@@ -287,7 +298,14 @@ fun MainScreen() {
                                     badgeCount = if (tab == AppTab.Workflow) activeRunCount else 0
                                 )
                             },
-                            label = { Text(tab.label) }
+                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         )
                     }
                 }
@@ -302,7 +320,7 @@ private fun NavTabIcon(tab: AppTab, selected: Boolean, badgeCount: Int) {
     val icon: @Composable () -> Unit = {
         Icon(
             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-            contentDescription = tab.description,
+            contentDescription = if (badgeCount > 0) "${tab.description}, $badgeCount run berjalan" else tab.description,
             modifier = Modifier.size(24.dp)
         )
     }
@@ -314,7 +332,7 @@ private fun NavTabIcon(tab: AppTab, selected: Boolean, badgeCount: Int) {
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
                     Text(
-                        text = badgeCount.toString(),
+                        text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                         style = MaterialTheme.typography.labelSmall
                     )
                 }

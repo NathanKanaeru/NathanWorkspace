@@ -41,7 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nathan.workspace.ui.theme.FullPillShape
+import com.nathan.workspace.ui.theme.AppShapeTokens
 
 enum class AppButtonStyle { Primary, Tonal, Outlined, Text }
 
@@ -62,7 +62,7 @@ fun AppButton(
     feedback: FeedbackKind = FeedbackKind.Tap,
     containerColor: Color? = null,
     contentColor: Color? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 ) {
     val colors = when (style) {
         AppButtonStyle.Primary -> if (containerColor != null) {
@@ -94,9 +94,9 @@ fun AppButton(
                 onClick()
             }
         },
-        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
         enabled = enabled && !loading,
-        shape = FullPillShape,
+        shape = AppShapeTokens.button,
         colors = colors,
         border = if (style == AppButtonStyle.Outlined) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -112,14 +112,15 @@ fun AppButton(
                 horizontalArrangement = Arrangement.Center
             ) {
                 if (icon != null) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
                     text = text,
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
             AnimatedContent(
@@ -181,26 +182,26 @@ fun AppIconButton(
     when (style) {
         AppIconButtonStyle.Standard -> IconButton(
             onClick = click,
-            modifier = modifier.then(description),
+            modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).then(description),
             enabled = enabled
         ) { Icon(icon, contentDescription = null) }
 
         AppIconButtonStyle.Tonal -> FilledTonalIconButton(
             onClick = click,
-            modifier = modifier.then(description),
+            modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).then(description),
             enabled = enabled,
             colors = IconButtonDefaults.filledTonalIconButtonColors()
         ) { Icon(icon, contentDescription = null) }
 
         AppIconButtonStyle.Filled -> FilledIconButton(
             onClick = click,
-            modifier = modifier.then(description),
+            modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).then(description),
             enabled = enabled
         ) { Icon(icon, contentDescription = null) }
 
         AppIconButtonStyle.Outlined -> OutlinedIconButton(
             onClick = click,
-            modifier = modifier.then(description),
+            modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).then(description),
             enabled = enabled
         ) { Icon(icon, contentDescription = null) }
     }
@@ -217,7 +218,7 @@ fun AppButtonRow(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) { content() }
 }

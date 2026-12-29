@@ -55,9 +55,9 @@ fun ExpressiveEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.xl),
+            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.compact)
     ) {
         MorphShape(
             polygon = polygon,
@@ -76,7 +76,7 @@ fun ExpressiveEmptyState(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(28.dp),
                     tint = accent
                 )
             }

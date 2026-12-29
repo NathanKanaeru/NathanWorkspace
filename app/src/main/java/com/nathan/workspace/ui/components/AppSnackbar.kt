@@ -11,6 +11,7 @@ import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.nathan.workspace.ui.theme.AppShapeTokens
 import com.nathan.workspace.ui.theme.AppSpacing
 import com.nathan.workspace.ui.theme.AppStatus
@@ -72,15 +73,16 @@ fun AppSnackbarHost(
     SnackbarHost(hostState = hostState, modifier = modifier) { data ->
         val visuals = data.visuals as? AppSnackbarVisuals
         val tone = visuals?.tone ?: AppSnackbarTone.Neutral
+        val inverseIsLight = MaterialTheme.colorScheme.inverseSurface.luminance() > 0.5f
         val actionColor: Color = when (tone) {
             AppSnackbarTone.Neutral -> MaterialTheme.colorScheme.inversePrimary
-            AppSnackbarTone.Success -> AppStatus.success
-            AppSnackbarTone.Error -> MaterialTheme.colorScheme.error
+            AppSnackbarTone.Success -> if (inverseIsLight) Color(0xFF146C2E) else Color(0xFF7EE2A8)
+            AppSnackbarTone.Error -> if (inverseIsLight) Color(0xFFB3261E) else Color(0xFFFFB4AB)
         }
         Snackbar(
             snackbarData = data,
-            modifier = Modifier.padding(AppSpacing.md),
-            shape = AppShapeTokens.chip,
+            modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.compact),
+            shape = AppShapeTokens.nestedCard,
             containerColor = MaterialTheme.colorScheme.inverseSurface,
             contentColor = MaterialTheme.colorScheme.inverseOnSurface,
             actionColor = actionColor,

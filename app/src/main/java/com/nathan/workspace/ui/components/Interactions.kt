@@ -60,7 +60,7 @@ internal fun FeedbackKind.fire() {
  */
 fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
-    pressedScale: Float = 0.97f
+    pressedScale: Float = 0.985f
 ): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -108,25 +108,8 @@ fun Modifier.appClickable(
  */
 @Composable
 fun Modifier.shimmer(shape: Shape = AppShapeTokens.skeleton): Modifier {
-    val reduced = LocalReducedMotion.current
     val base = MaterialTheme.colorScheme.surfaceContainerHigh
-    val highlight = MaterialTheme.colorScheme.surfaceContainerHighest
-    val clipped = this.clip(shape)
-    if (reduced) return clipped.background(base, shape)
-
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1400, easing = LinearEasing)),
-        label = "shimmerProgress"
-    )
-    return clipped.drawWithCache {
-        val start = Offset(-size.width + progress * size.width * 2f, 0f)
-        val end = Offset(progress * size.width * 2f, size.height)
-        val brush = Brush.linearGradient(listOf(base, highlight, base), start = start, end = end)
-        onDrawBehind { drawRect(brush) }
-    }
+    return this.clip(shape).background(base, shape)
 }
 
 /** A quiet skeleton line, sized like the text it stands in for. */

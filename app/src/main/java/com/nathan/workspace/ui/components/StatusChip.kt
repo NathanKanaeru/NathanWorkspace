@@ -63,14 +63,12 @@ fun StatusChip(
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (showGlyph) {
-            MorphShape(
-                polygon = polygonFor(tone),
-                modifier = Modifier.size(11.dp),
-                color = accent
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(FullPillShape)
+                    .background(accent, FullPillShape)
             )
-        }
-        if (tone.accent == AppStatus.running) {
-            PulsingDot(color = accent)
         }
         Text(
             text = tone.label,
@@ -116,7 +114,7 @@ fun AppChip(
             .clip(AppShapeTokens.chip)
             .background(container, AppShapeTokens.chip)
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .defaultMinSize(minHeight = 32.dp),
+            .defaultMinSize(minHeight = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -188,7 +186,7 @@ fun PulsingDot(
             initialValue = 0.35f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900),
+                animation = tween(durationMillis = 1400),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "pulseAlpha"

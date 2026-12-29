@@ -21,11 +21,11 @@ import kotlin.math.min
  * glance; cards and inputs take 16dp so filled fields read generous without going soft.
  */
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),   // tooltips, inline code
+    extraSmall = RoundedCornerShape(6.dp),   // tooltips, inline code
     small = RoundedCornerShape(8.dp),        // chips
-    medium = RoundedCornerShape(12.dp),      // nested cards, skeletons
-    large = RoundedCornerShape(16.dp),       // cards, inputs, sheets
-    extraLarge = RoundedCornerShape(28.dp)   // hero panels, dialogs
+    medium = RoundedCornerShape(14.dp),      // nested cards, skeletons
+    large = RoundedCornerShape(18.dp),       // cards, inputs, sheets
+    extraLarge = RoundedCornerShape(24.dp)   // hero panels, dialogs
 )
 
 /** Pill geometry: buttons, filter chips, nav indicators. */
@@ -33,16 +33,16 @@ val FullPillShape = RoundedCornerShape(percent = 50)
 
 /** Named radius shortcuts so screens never invent their own. */
 object AppShapeTokens {
-    val tooltip = RoundedCornerShape(4.dp)
+    val tooltip = RoundedCornerShape(6.dp)
     val chip = RoundedCornerShape(8.dp)
-    val nestedCard = RoundedCornerShape(12.dp)
-    val skeleton = RoundedCornerShape(12.dp)
-    val card = RoundedCornerShape(16.dp)
-    val input = RoundedCornerShape(16.dp)
-    val hero = RoundedCornerShape(28.dp)
-    val dialog = RoundedCornerShape(28.dp)
-    val sheetTop = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val button = FullPillShape
+    val nestedCard = RoundedCornerShape(14.dp)
+    val skeleton = RoundedCornerShape(14.dp)
+    val card = RoundedCornerShape(18.dp)
+    val input = RoundedCornerShape(14.dp)
+    val hero = RoundedCornerShape(24.dp)
+    val dialog = RoundedCornerShape(24.dp)
+    val sheetTop = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val button = RoundedCornerShape(16.dp)
     val indicator = FullPillShape
 }
 

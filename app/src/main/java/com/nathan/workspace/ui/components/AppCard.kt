@@ -1,12 +1,14 @@
 package com.nathan.workspace.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +55,7 @@ fun AppCard(
         modifier = interactive
             .clip(shape)
             .background(containerColor, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
             .padding(contentPadding)
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
@@ -76,15 +79,12 @@ fun AppHeroCard(
     Column(
         modifier = modifier
             .clip(AppShapeTokens.hero)
-            .background(containerColor)
-            .drawWithCache {
-                val brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(size.width, 0f),
-                    radius = size.width * 0.85f
-                )
-                onDrawBehind { drawRect(brush) }
-            }
+            .background(containerColor, AppShapeTokens.hero)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                AppShapeTokens.hero
+            )
             .padding(AppSpacing.lg)
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
@@ -110,7 +110,7 @@ fun AppSectionHeader(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle != null) {
@@ -124,7 +124,7 @@ fun AppSectionHeader(
             }
         }
         if (action != null) {
-            Spacer(Modifier.weight(0.01f))
+            Spacer(Modifier.size(AppSpacing.compact))
             action()
         }
     }

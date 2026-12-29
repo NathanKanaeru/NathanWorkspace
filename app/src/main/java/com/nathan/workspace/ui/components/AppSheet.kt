@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,7 +70,7 @@ fun AppBottomSheet(
                     if (leadingIcon != null) {
                         Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
                     }
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(text = title, style = MaterialTheme.typography.titleLarge)
                         if (subtitle != null) {
                             Text(
@@ -126,8 +129,8 @@ fun AppConfirmSheet(
                 onClick = onConfirm,
                 modifier = Modifier.weight(1f),
                 style = AppButtonStyle.Primary,
-                containerColor = if (destructive) AppStatus.failure else null,
-                contentColor = if (destructive) AppStatus.onForeground else null,
+                containerColor = if (destructive) MaterialTheme.colorScheme.error else null,
+                contentColor = if (destructive) MaterialTheme.colorScheme.onError else null,
                 feedback = if (destructive) FeedbackKind.Error else FeedbackKind.Confirm
             )
         }
@@ -149,7 +152,15 @@ fun AppTextDialog(
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
+        text = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            )
+        },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(confirmLabel) }
         }
